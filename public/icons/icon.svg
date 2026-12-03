@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#187257"/>
+  <path d="M160 96h140l84 84v224a24 24 0 0 1-24 24H160a24 24 0 0 1-24-24V120a24 24 0 0 1 24-24z" fill="#fff"/>
+  <path d="M300 96v60a24 24 0 0 0 24 24h60z" fill="#d5ebe3"/>
+  <text x="260" y="360" font-family="Arial, Helvetica, sans-serif" font-size="170" font-weight="700" text-anchor="middle" fill="#187257">€</text>
+</svg>
