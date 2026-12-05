@@ -17,3 +17,6 @@ next-env.d.ts
 # varios
 .DS_Store
 npm-debug.log*
+
+# Archivos copiados de node_modules por scripts/copy-vendor.mjs
+/public/vendor/

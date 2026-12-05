@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { emailConfigured, escapeHtml, sendMail } from "@/lib/email";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionProfile } from "@/lib/auth";
-import { isValidIsoDate, parseAmount } from "@/lib/format";
+import { formatAmount, formatDate, isValidIsoDate, parseAmount } from "@/lib/format";
 import { BUCKET, isInvoiceStatus } from "@/lib/types";
 
 export type LoginState = { error: string | null; email?: string };
@@ -123,4 +125,58 @@ export async function setInvoiceStatus(id: string, status: string): Promise<Acti
   revalidatePath("/subir");
   revalidatePath("/facturas");
   return { ok: true };
+}
+
+/**
+ * Mejora 6: avisa por email a los demás usuarios de que se ha subido una factura.
+ * Solo quien la ha subido puede pedir el aviso, y solo durante los 10 minutos siguientes.
+ */
+export async function notifyUpload(id: string): Promise<ActionResult> {
+  if (!emailConfigured()) return { ok: true };
+  const session = await getSessionProfile();
+  if (!session?.role) return { ok: false, error: "Sin sesión." };
+  if (typeof id !== "string" || !UUID_RE.test(id)) return { ok: false, error: "Factura no válida." };
+
+  const supabase = await createClient();
+  const { data: inv } = await supabase
+    .from("invoices")
+    .select("invoice_date, concept, amount, file_name, uploaded_by, created_at")
+    .eq("id", id)
+    .maybeSingle();
+  if (!inv || inv.uploaded_by !== session.userId) return { ok: false, error: "Factura no válida." };
+  if (Date.now() - new Date(inv.created_at).getTime() > 10 * 60 * 1000) return { ok: true };
+
+  const { data: recipients } = await supabase.rpc("notification_recipients");
+  const to = ((recipients ?? []) as string[]).filter((e) => typeof e === "string" && e.includes("@"));
+  if (to.length === 0) return { ok: true };
+
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? "https";
+  const month = inv.invoice_date.slice(0, 7);
+  const link = host ? `${proto}://${host}/facturas?mes=${month}` : null;
+
+  const who = session.role === "admin" ? "El administrador" : session.email ?? "El cliente";
+  const what = inv.concept || inv.file_name;
+  const amount = formatAmount(inv.amount);
+  const lines = [
+    `${who} ha subido una factura nueva.`,
+    "",
+    `Concepto: ${what}`,
+    `Fecha: ${formatDate(inv.invoice_date)}`,
+    ...(amount ? [`Importe: ${amount}`] : []),
+    ...(link ? ["", `Verla: ${link}`] : []),
+  ];
+  const html = `<p>${escapeHtml(lines[0])}</p><ul><li><b>Concepto:</b> ${escapeHtml(what)}</li><li><b>Fecha:</b> ${escapeHtml(
+    formatDate(inv.invoice_date),
+  )}</li>${amount ? `<li><b>Importe:</b> ${escapeHtml(amount)}</li>` : ""}</ul>${
+    link ? `<p><a href="${escapeHtml(link)}">Ver las facturas del mes</a></p>` : ""
+  }`;
+
+  try {
+    await sendMail(to, `Nueva factura: ${what}`.slice(0, 150), lines.join("\n"), html);
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "No se ha podido enviar el aviso por email." };
+  }
 }

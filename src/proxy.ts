@@ -9,6 +9,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     // Todo excepto ficheros estáticos, iconos y el manifest de la PWA.
-    "/((?!_next/static|_next/image|favicon.ico|icons/|manifest.webmanifest|apple-icon|icon|robots.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icons/|vendor/|sw.js|manifest.webmanifest|apple-icon|icon|robots.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

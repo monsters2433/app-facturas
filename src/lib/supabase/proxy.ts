@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseEnv, MISSING_ENV_MESSAGE } from "@/lib/env";
 
-const PUBLIC_PATHS = ["/login"];
+// /api/keepalive la llama el cron de Vercel sin sesión (solo hace un ping a Supabase).
+const PUBLIC_PATHS = ["/login", "/api/keepalive"];
 
 /**
  * Refresca la sesión de Supabase en cada petición y redirige a /login

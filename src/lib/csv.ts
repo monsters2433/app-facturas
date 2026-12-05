@@ -1,4 +1,4 @@
-import { STATUS_LABELS, type Invoice } from "@/lib/types";
+import { STATUS_LABELS, type Invoice } from "./types.ts";
 
 /** Celda CSV segura: comillas escapadas y sin fórmulas (evita inyección en Excel). */
 export function csvCell(value: unknown): string {

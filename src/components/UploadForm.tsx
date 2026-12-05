@@ -1,10 +1,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { requireSupabaseEnv } from "@/lib/env";
+import { notifyUpload } from "@/app/actions";
 import { formatBytes, formatDate, parseAmount, sanitizeFileName, TIME_ZONE } from "@/lib/format";
 import { sha256Hex } from "@/lib/hash";
 import { maybeCompressImage } from "@/lib/image";
@@ -99,8 +100,73 @@ export function UploadForm() {
   const [concept, setConcept] = useState("");
   const [amount, setAmount] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [reading, setReading] = useState<{ kind: "idle" | "reading" | "found" | "none"; label?: string }>({
+    kind: "idle",
+  });
+  // Si el usuario ya ha escrito la fecha o el importe, la lectura automática no los toca.
+  const dateTouched = useRef(false);
+  const amountTouched = useRef(false);
+  const readId = useRef(0);
 
   const busy = status.kind === "working";
+
+  /** Mejora 8: elige el archivo y, en segundo plano, intenta leer fecha e importe. */
+  const chooseFile = useCallback((f: File) => {
+    setFile(f);
+    setStatus({ kind: "idle" });
+    const id = ++readId.current;
+    setReading({ kind: "reading", label: "Leyendo la factura…" });
+    import("@/lib/ocr")
+      .then(({ readInvoiceFile }) =>
+        readInvoiceFile(f, (label) => {
+          if (readId.current === id) setReading({ kind: "reading", label });
+        }),
+      )
+      .then((guess) => {
+        if (readId.current !== id) return;
+        let found = false;
+        if (guess.date && !dateTouched.current) {
+          setDate(guess.date);
+          found = true;
+        }
+        if (guess.amount !== null && !amountTouched.current) {
+          setAmount(guess.amount.toFixed(2).replace(".", ","));
+          found = true;
+        }
+        setReading({ kind: found ? "found" : "none" });
+      })
+      .catch(() => {
+        if (readId.current === id) setReading({ kind: "none" });
+      });
+  }, []);
+
+  // Mejora 7: archivo recibido desde "Compartir" en Android (lo guardó el service worker).
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const shared = params.get("compartido");
+    if (shared === null) return;
+    params.delete("compartido");
+    const clean = `${window.location.pathname}${params.size ? `?${params}` : ""}`;
+    window.history.replaceState(null, "", clean);
+    (async () => {
+      if (shared !== "1" || !("caches" in window)) {
+        setStatus({ kind: "error", message: "No ha llegado el archivo compartido. Vuelve a compartirlo o elígelo aquí." });
+        return;
+      }
+      const cache = await caches.open("compartido");
+      const res = await cache.match("/compartido/factura");
+      await cache.delete("/compartido/factura");
+      if (!res) return;
+      const blob = await res.blob();
+      const name = decodeURIComponent(res.headers.get("x-file-name") ?? "factura");
+      const f = new File([blob], name, { type: blob.type });
+      if (!isAllowed(f)) {
+        setStatus({ kind: "error", message: "Solo se admiten PDF o imágenes." });
+        return;
+      }
+      chooseFile(f);
+    })().catch(() => undefined);
+  }, [chooseFile]);
 
   /** Foto de la cámara: se abre el escáner (recorte, enderezado y PDF). */
   function onPhotoTaken(e: React.ChangeEvent<HTMLInputElement>) {
@@ -119,11 +185,14 @@ export function UploadForm() {
       setStatus({ kind: "error", message: "Solo se admiten PDF o imágenes." });
       return;
     }
-    setFile(f);
-    setStatus({ kind: "idle" });
+    chooseFile(f);
   }
 
   function reset() {
+    readId.current++;
+    setReading({ kind: "idle" });
+    dateTouched.current = false;
+    amountTouched.current = false;
     setFile(null);
     setConcept("");
     setAmount("");
@@ -200,7 +269,7 @@ export function UploadForm() {
       uploadedPath = path;
 
       setStatus({ kind: "working", label: "Guardando…", progress: 100 });
-      const { error } = await supabase.from("invoices").insert({
+      const { data: inserted, error } = await supabase.from("invoices").insert({
         file_path: path,
         file_name: toUpload.name.slice(0, 200),
         mime_type: mime,
@@ -209,8 +278,10 @@ export function UploadForm() {
         concept: concept.trim() || null,
         amount: parsedAmount,
         file_hash: fileHash,
-      });
+      }).select("id").single();
       if (error) throw new Error("No se ha podido guardar la factura en la base de datos.");
+      // Aviso por email a los demás usuarios (si falla, la factura ya está subida).
+      if (inserted?.id) notifyUpload(inserted.id).catch(() => undefined);
 
       uploadedPath = null;
       reset();
@@ -238,11 +309,11 @@ export function UploadForm() {
         <DocumentScanner
           file={scanning}
           onDone={(pdf) => {
-            setFile(pdf);
+            chooseFile(pdf);
             setScanning(null);
           }}
           onUseOriginal={() => {
-            setFile(scanning);
+            chooseFile(scanning);
             setScanning(null);
           }}
           onCancel={() => setScanning(null)}
@@ -277,7 +348,11 @@ export function UploadForm() {
             <button
               type="button"
               disabled={busy}
-              onClick={() => setFile(null)}
+              onClick={() => {
+                readId.current++;
+                setReading({ kind: "idle" });
+                setFile(null);
+              }}
               className="min-h-11 rounded-xl px-3 text-sm font-medium text-gray-700 active:bg-white disabled:opacity-50"
             >
               Cambiar
@@ -314,7 +389,10 @@ export function UploadForm() {
               type="date"
               required
               value={date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={(e) => {
+                dateTouched.current = true;
+                setDate(e.target.value);
+              }}
               className="block h-12 w-full rounded-xl border border-gray-300 bg-white px-3 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
             />
           </div>
@@ -328,7 +406,10 @@ export function UploadForm() {
               inputMode="decimal"
               placeholder="0,00"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={(e) => {
+                amountTouched.current = true;
+                setAmount(e.target.value);
+              }}
               className="block h-12 w-full rounded-xl border border-gray-300 px-3 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
             />
           </div>
@@ -348,6 +429,22 @@ export function UploadForm() {
             className="block h-12 w-full rounded-xl border border-gray-300 px-3 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
           />
         </div>
+
+        {file && reading.kind === "reading" && (
+          <p aria-live="polite" className="animate-pulse text-sm text-gray-500">
+            {reading.label ?? "Leyendo la factura…"} Puedes seguir rellenando.
+          </p>
+        )}
+        {file && reading.kind === "found" && (
+          <p aria-live="polite" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+            He rellenado la fecha y/o el importe leyendo la factura. Revísalos antes de subir.
+          </p>
+        )}
+        {file && reading.kind === "none" && (
+          <p aria-live="polite" className="text-sm text-gray-500">
+            No he podido leer la fecha ni el importe: escríbelos a mano.
+          </p>
+        )}
 
         {status.kind === "working" && (
           <div className="space-y-1.5" aria-live="polite">
