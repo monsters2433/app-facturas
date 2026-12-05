@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireAdmin } from "@/lib/auth";
+import { requireProfile } from "@/lib/auth";
 import { currentMonth, parseMonth } from "@/lib/format";
 import { AppHeader } from "@/components/AppHeader";
 import { InvoicesSection } from "@/components/InvoicesSection";
@@ -14,7 +14,7 @@ export default async function SubirPage({
 }: {
   searchParams: Promise<{ mes?: string | string[] }>;
 }) {
-  const session = await requireAdmin();
+  const session = await requireProfile();
   const { mes } = await searchParams;
   const month = parseMonth(mes) ?? currentMonth();
 
@@ -23,7 +23,7 @@ export default async function SubirPage({
       <AppHeader email={session.email} role={session.role} />
       <main className="mx-auto max-w-2xl space-y-8 px-4 py-6 pb-[calc(2rem+env(safe-area-inset-bottom))]">
         <UploadForm />
-        <InvoicesSection month={month} basePath="/subir" canDelete title="Facturas subidas" />
+        <InvoicesSection month={month} basePath="/subir" canDelete={session.role === "admin"} title="Facturas subidas" />
       </main>
     </>
   );

@@ -49,7 +49,7 @@ Esto crea:
 
 - La tabla `profiles` (el rol de cada usuario: `admin` o `cliente`) y un *trigger* que crea el perfil automáticamente como `cliente` cada vez que se añade un usuario.
 - La tabla `invoices` (las facturas).
-- La función `is_admin()` y las reglas de seguridad (RLS): los dos pueden ver facturas, solo el admin puede subir y borrar.
+- La función `is_admin()` y las reglas de seguridad (RLS): los dos pueden ver y subir facturas, solo el admin puede borrarlas.
 - El *bucket* privado `facturas` en Storage (máximo 20 MB por archivo, solo PDF e imágenes) con sus reglas de acceso.
 
 > Puedes volver a ejecutar el script cuando quieras: no borra datos ni duplica nada.
@@ -198,7 +198,7 @@ Para regenerar los iconos tras cambiar `public/icons/icon.svg`: `node scripts/ge
 | "Email o contraseña incorrectos" | Revisa el usuario en *Authentication → Users*. Si hace falta, bórralo y créalo otra vez (con *Auto Confirm User*). |
 | "Tu usuario no tiene acceso" | El usuario no tiene fila en `profiles`. Vuelve a ejecutar `supabase/schema.sql` (crea los perfiles que falten). |
 | Soy admin pero entro a la vista de cliente | No has hecho el paso 5, o el email no coincide exactamente. Ejecuta la consulta de comprobación. Luego cierra sesión y vuelve a entrar. |
-| "Error al subir el archivo (403…)" | Tu usuario no es admin (paso 5) o no se ejecutó bien `schema.sql`. |
+| "Error al subir el archivo (403…)" | El usuario no tiene perfil o no se ejecutó bien `schema.sql`. |
 | "Error al subir el archivo (413…)" | El archivo supera 20 MB. |
 | El ZIP tarda o falla con muchísimas facturas | Descárgalas una a una o en meses distintos. (Límite de 60 s por descarga en el plan gratuito de Vercel.) |
 
@@ -210,7 +210,7 @@ Para regenerar los iconos tras cambiar `public/icons/icon.svg`: `node scripts/ge
 src/
   app/
     login/            Página de inicio de sesión
-    subir/            Subida de facturas + lista (solo admin)
+    subir/            Subida de facturas + lista (los dos usuarios)
     facturas/         Lista mensual, descargas y ZIP
     sin-acceso/       Usuario sin perfil
     api/descargar/    Genera un enlace firmado (60 s) y descarga el archivo

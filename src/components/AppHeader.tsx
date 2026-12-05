@@ -25,7 +25,7 @@ export function AppHeader({ email, role }: { email: string | null; role: Role })
           </form>
         </div>
       </div>
-      {role === "admin" && (
+      {role && (
         <nav className="mx-auto flex max-w-2xl gap-2 px-4 pb-3 text-sm">
           <Link href="/subir" className="rounded-full bg-brand-50 px-3 py-1.5 font-medium text-brand-700">
             Subir

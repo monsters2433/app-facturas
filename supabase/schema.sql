@@ -111,10 +111,11 @@ create policy "invoices: leer con perfil"
   using ((select public.has_profile()));
 
 drop policy if exists "invoices: insertar solo admin" on public.invoices;
-create policy "invoices: insertar solo admin"
+drop policy if exists "invoices: insertar con perfil" on public.invoices;
+create policy "invoices: insertar con perfil"
   on public.invoices for insert
   to authenticated
-  with check ((select public.is_admin()));
+  with check ((select public.has_profile()));
 
 drop policy if exists "invoices: borrar solo admin" on public.invoices;
 create policy "invoices: borrar solo admin"
@@ -142,10 +143,11 @@ create policy "facturas: leer con perfil"
   using (bucket_id = 'facturas' and (select public.has_profile()));
 
 drop policy if exists "facturas: subir solo admin" on storage.objects;
-create policy "facturas: subir solo admin"
+drop policy if exists "facturas: subir con perfil" on storage.objects;
+create policy "facturas: subir con perfil"
   on storage.objects for insert
   to authenticated
-  with check (bucket_id = 'facturas' and (select public.is_admin()));
+  with check (bucket_id = 'facturas' and (select public.has_profile()));
 
 drop policy if exists "facturas: borrar solo admin" on storage.objects;
 create policy "facturas: borrar solo admin"
