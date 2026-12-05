@@ -54,6 +54,14 @@ Esto crea:
 
 > Puedes volver a ejecutar el script cuando quieras: no borra datos ni duplica nada.
 
+> **Mejoras de diciembre de 2026:** después de `schema.sql`, ejecuta también
+> `supabase/migrations/20261205_mejoras.sql` (editar facturas, estado, duplicados,
+> avisos de seguridad y ruta de subida). Es idempotente.
+>
+> **Vercel:** las variables `NEXT_PUBLIC_SUPABASE_*` deben estar activas en
+> **Production y Preview**, y tras cambiarlas hay que volver a desplegar
+> (se incrustan en la app al compilar).
+
 ## 3. Desactivar el registro público
 
 Para que nadie más pueda crearse una cuenta:
