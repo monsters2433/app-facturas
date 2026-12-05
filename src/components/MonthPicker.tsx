@@ -4,7 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatMonthLabel, shiftMonth } from "@/lib/format";
 
-export function MonthPicker({ month, basePath }: { month: string; basePath: string }) {
+export function MonthPicker({
+  month,
+  basePath,
+  extraQuery = "",
+}: {
+  month: string;
+  basePath: string;
+  extraQuery?: string;
+}) {
   const router = useRouter();
   const prev = shiftMonth(month, -1);
   const next = shiftMonth(month, 1);
@@ -14,7 +22,7 @@ export function MonthPicker({ month, basePath }: { month: string; basePath: stri
 
   return (
     <div className="flex items-center gap-2">
-      <Link href={`${basePath}?mes=${prev}`} className={btn} aria-label="Mes anterior" scroll={false}>
+      <Link href={`${basePath}?mes=${prev}${extraQuery}`} className={btn} aria-label="Mes anterior" scroll={false}>
         ‹
       </Link>
       <label className="relative flex h-12 min-w-0 flex-1 items-center justify-center rounded-xl border border-gray-200 bg-white px-3 font-medium">
@@ -25,12 +33,12 @@ export function MonthPicker({ month, basePath }: { month: string; basePath: stri
           value={month}
           onChange={(e) => {
             const v = e.target.value;
-            if (/^\d{4}-\d{2}$/.test(v)) router.push(`${basePath}?mes=${v}`, { scroll: false });
+            if (/^\d{4}-\d{2}$/.test(v)) router.push(`${basePath}?mes=${v}${extraQuery}`, { scroll: false });
           }}
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
         />
       </label>
-      <Link href={`${basePath}?mes=${next}`} className={btn} aria-label="Mes siguiente" scroll={false}>
+      <Link href={`${basePath}?mes=${next}${extraQuery}`} className={btn} aria-label="Mes siguiente" scroll={false}>
         ›
       </Link>
     </div>

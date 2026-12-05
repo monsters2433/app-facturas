@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionProfile } from "@/lib/auth";
-import { BUCKET } from "@/lib/types";
+import { isValidIsoDate, parseAmount } from "@/lib/format";
+import { BUCKET, isInvoiceStatus } from "@/lib/types";
 
 export type LoginState = { error: string | null; email?: string };
 
@@ -68,6 +69,56 @@ export async function deleteInvoice(id: string): Promise<DeleteResult> {
 
   // …y después el archivo. Si fallase, solo quedaría un archivo huérfano invisible.
   await supabase.storage.from(BUCKET).remove([invoice.file_path]);
+
+  revalidatePath("/subir");
+  revalidatePath("/facturas");
+  return { ok: true };
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type ActionResult = { ok: true } | { ok: false; error: string };
+
+export type InvoiceEdit = { invoiceDate: string; concept: string; amount: string };
+
+/** Mejora 4: editar fecha, concepto e importe. Admin: cualquiera; cliente: solo las suyas (RLS). */
+export async function updateInvoice(id: string, edit: InvoiceEdit): Promise<ActionResult> {
+  const session = await getSessionProfile();
+  if (!session?.role) return { ok: false, error: "Tu sesión ha caducado. Vuelve a entrar." };
+  if (typeof id !== "string" || !UUID_RE.test(id)) return { ok: false, error: "Factura no válida." };
+  if (!isValidIsoDate(edit?.invoiceDate)) return { ok: false, error: "La fecha no es válida." };
+
+  const amount = parseAmount(String(edit.amount ?? ""));
+  if (Number.isNaN(amount)) return { ok: false, error: "El importe no es válido. Ejemplo: 125,50" };
+  const concept = String(edit.concept ?? "").trim().slice(0, 200) || null;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("invoices")
+    .update({ invoice_date: edit.invoiceDate, concept, amount })
+    .eq("id", id)
+    .select("id");
+
+  if (error) return { ok: false, error: "No se han podido guardar los cambios." };
+  if (!data || data.length === 0) {
+    return { ok: false, error: "No puedes editar esta factura (solo el administrador o quien la subió)." };
+  }
+
+  revalidatePath("/subir");
+  revalidatePath("/facturas");
+  return { ok: true };
+}
+
+/** Mejora 9: cambiar el estado (pendiente / revisada / contabilizada). Cualquier usuario con perfil. */
+export async function setInvoiceStatus(id: string, status: string): Promise<ActionResult> {
+  const session = await getSessionProfile();
+  if (!session?.role) return { ok: false, error: "Tu sesión ha caducado. Vuelve a entrar." };
+  if (typeof id !== "string" || !UUID_RE.test(id)) return { ok: false, error: "Factura no válida." };
+  if (!isInvoiceStatus(status)) return { ok: false, error: "Estado no válido." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_invoice_status", { invoice_id: id, new_status: status });
+  if (error) return { ok: false, error: "No se ha podido cambiar el estado." };
 
   revalidatePath("/subir");
   revalidatePath("/facturas");

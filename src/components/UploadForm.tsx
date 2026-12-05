@@ -4,7 +4,8 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { requireSupabaseEnv } from "@/lib/env";
-import { formatBytes, sanitizeFileName, TIME_ZONE } from "@/lib/format";
+import { formatBytes, formatDate, parseAmount, sanitizeFileName, TIME_ZONE } from "@/lib/format";
+import { sha256Hex } from "@/lib/hash";
 import { maybeCompressImage } from "@/lib/image";
 import { BUCKET, MAX_FILE_BYTES } from "@/lib/types";
 
@@ -21,16 +22,6 @@ function todayInSpain(): string {
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
-}
-
-/** Acepta "12,50", "1.234,56", "1234.56"… Devuelve null si está vacío y NaN si es inválido. */
-function parseAmount(raw: string): number | null {
-  const s = raw.trim().replace(/\s|€/g, "");
-  if (!s) return null;
-  const normalized = s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s;
-  if (!/^-?\d+(\.\d{1,2})?$/.test(normalized)) return NaN;
-  const n = Number(normalized);
-  return Math.abs(n) < 1e10 ? n : NaN;
 }
 
 function isAllowed(file: File): boolean {
@@ -142,6 +133,27 @@ export function UploadForm() {
 
     try {
       setStatus({ kind: "working", label: "Preparando…", progress: null });
+
+      // Mejora 10: avisar si este mismo archivo ya se subió antes.
+      const fileHash = await sha256Hex(file);
+      if (fileHash) {
+        const { data: dup } = await supabase
+          .from("invoices")
+          .select("invoice_date, concept, file_name")
+          .eq("file_hash", fileHash)
+          .limit(1)
+          .maybeSingle();
+        if (
+          dup &&
+          !window.confirm(
+            `Este archivo ya se subió (${formatDate(dup.invoice_date)} · ${dup.concept || dup.file_name}). ¿Subirlo igualmente?`,
+          )
+        ) {
+          setStatus({ kind: "idle" });
+          return;
+        }
+      }
+
       const toUpload = await maybeCompressImage(file);
 
       if (toUpload.size > MAX_FILE_BYTES) {
@@ -180,6 +192,7 @@ export function UploadForm() {
         invoice_date: date,
         concept: concept.trim() || null,
         amount: parsedAmount,
+        file_hash: fileHash,
       });
       if (error) throw new Error("No se ha podido guardar la factura en la base de datos.");
 
