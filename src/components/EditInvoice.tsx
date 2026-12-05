@@ -63,12 +63,12 @@ export function EditInvoice({
         });
       }}
     >
-      <div className="grid grid-cols-2 gap-3">
-        <label className="space-y-1 text-sm font-medium text-gray-700">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4">
+        <label className="min-w-0 space-y-1 text-sm font-medium text-gray-700">
           Fecha
           <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className={input} />
         </label>
-        <label className="space-y-1 text-sm font-medium text-gray-700">
+        <label className="min-w-0 space-y-1 text-sm font-medium text-gray-700">
           Importe (€)
           <input
             type="text"

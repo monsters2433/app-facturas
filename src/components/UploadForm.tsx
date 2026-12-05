@@ -274,8 +274,8 @@ export function UploadForm() {
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4">
+          <div className="min-w-0 space-y-1.5">
             <label htmlFor="fecha" className="block text-sm font-medium text-gray-700">
               Fecha
             </label>
@@ -288,9 +288,9 @@ export function UploadForm() {
               className="block h-12 w-full rounded-xl border border-gray-300 bg-white px-3 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
             />
           </div>
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <label htmlFor="importe" className="block text-sm font-medium text-gray-700">
-              Importe (€) <span className="font-normal text-gray-400">opcional</span>
+              Importe (€) <span className="font-normal text-gray-400">opc.</span>
             </label>
             <input
               id="importe"
