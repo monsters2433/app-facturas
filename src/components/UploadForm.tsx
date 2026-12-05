@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -8,6 +9,11 @@ import { formatBytes, formatDate, parseAmount, sanitizeFileName, TIME_ZONE } fro
 import { sha256Hex } from "@/lib/hash";
 import { maybeCompressImage } from "@/lib/image";
 import { BUCKET, MAX_FILE_BYTES } from "@/lib/types";
+
+// El escáner solo se descarga cuando se usa la cámara.
+const DocumentScanner = dynamic(() => import("./DocumentScanner").then((m) => m.DocumentScanner), {
+  ssr: false,
+});
 
 type Status =
   | { kind: "idle" }
@@ -88,12 +94,22 @@ export function UploadForm() {
   const pickerRef = useRef<HTMLInputElement>(null);
 
   const [file, setFile] = useState<File | null>(null);
+  const [scanning, setScanning] = useState<File | null>(null);
   const [date, setDate] = useState(todayInSpain);
   const [concept, setConcept] = useState("");
   const [amount, setAmount] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
 
   const busy = status.kind === "working";
+
+  /** Foto de la cámara: se abre el escáner (recorte, enderezado y PDF). */
+  function onPhotoTaken(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0] ?? null;
+    e.target.value = "";
+    if (!f) return;
+    setStatus({ kind: "idle" });
+    setScanning(f);
+  }
 
   function onFileChosen(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0] ?? null;
@@ -218,6 +234,20 @@ export function UploadForm() {
 
   return (
     <section className="space-y-4">
+      {scanning && (
+        <DocumentScanner
+          file={scanning}
+          onDone={(pdf) => {
+            setFile(pdf);
+            setScanning(null);
+          }}
+          onUseOriginal={() => {
+            setFile(scanning);
+            setScanning(null);
+          }}
+          onCancel={() => setScanning(null)}
+        />
+      )}
       <h1 className="text-2xl font-bold">Subir factura</h1>
 
       <form ref={formRef} onSubmit={onSubmit} className="space-y-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -228,7 +258,7 @@ export function UploadForm() {
           accept="image/*"
           capture="environment"
           className="hidden"
-          onChange={onFileChosen}
+          onChange={onPhotoTaken}
         />
         <input
           ref={pickerRef}
@@ -261,7 +291,7 @@ export function UploadForm() {
               className={`${bigBtn} border-brand-500 bg-brand-50 text-brand-700`}
             >
               <span className="text-2xl" aria-hidden>📷</span>
-              Hacer foto
+              Escanear factura
             </button>
             <button
               type="button"
