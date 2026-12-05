@@ -7,23 +7,11 @@ import { DeleteButton } from "./DeleteButton";
 import { EditInvoice } from "./EditInvoice";
 import { StatusSelect } from "./StatusSelect";
 
-export async function InvoicesSection({
-  month,
-  basePath,
-  canDelete,
-  userId,
-  isAdmin,
-  status = null,
-  title = "Facturas",
-}: {
-  month: string;
-  basePath: string;
-  canDelete: boolean;
-  userId: string;
-  isAdmin: boolean;
-  status?: InvoiceStatus | null;
-  title?: string;
-}) {
+/**
+ * Facturas del mes (y estado). La página lo llama a la vez que comprueba la sesión,
+ * para no esperar una consulta detrás de la otra. RLS limita lo que se puede leer.
+ */
+export async function fetchInvoices(month: string, status: InvoiceStatus | null) {
   const supabase = await createClient();
   const { from, to } = monthRange(month);
   let query = supabase
@@ -37,8 +25,30 @@ export async function InvoicesSection({
   const { data, error } = await query
     .order("invoice_date", { ascending: false })
     .order("created_at", { ascending: false });
+  return { invoices: (data ?? []) as Invoice[], error };
+}
 
-  const invoices = (data ?? []) as Invoice[];
+export function InvoicesSection({
+  month,
+  basePath,
+  canDelete,
+  userId,
+  isAdmin,
+  status = null,
+  title = "Facturas",
+  data,
+}: {
+  month: string;
+  basePath: string;
+  canDelete: boolean;
+  userId: string;
+  isAdmin: boolean;
+  status?: InvoiceStatus | null;
+  title?: string;
+  /** Resultado de fetchInvoices(), lanzado por la página en paralelo con la sesión. */
+  data: Awaited<ReturnType<typeof fetchInvoices>>;
+}) {
+  const { invoices, error } = data;
   const statusQuery = status ? `&estado=${status}` : "";
   const chip = (active: boolean) =>
     `rounded-full border px-3 py-1.5 text-sm font-medium ${

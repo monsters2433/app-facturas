@@ -3,7 +3,7 @@ import { requireProfile } from "@/lib/auth";
 import { currentMonth, parseMonth } from "@/lib/format";
 import { isInvoiceStatus } from "@/lib/types";
 import { AppHeader } from "@/components/AppHeader";
-import { InvoicesSection } from "@/components/InvoicesSection";
+import { fetchInvoices, InvoicesSection } from "@/components/InvoicesSection";
 import { UploadForm } from "@/components/UploadForm";
 
 export const dynamic = "force-dynamic";
@@ -15,10 +15,11 @@ export default async function SubirPage({
 }: {
   searchParams: Promise<{ mes?: string | string[]; estado?: string | string[] }>;
 }) {
-  const session = await requireProfile();
   const { mes, estado } = await searchParams;
   const month = parseMonth(mes) ?? currentMonth();
   const status = isInvoiceStatus(estado) ? estado : null;
+  // Sesión y facturas a la vez: dos consultas en paralelo en lugar de una tras otra.
+  const [session, data] = await Promise.all([requireProfile(), fetchInvoices(month, status)]);
 
   return (
     <>
@@ -28,7 +29,7 @@ export default async function SubirPage({
         <InvoicesSection month={month} basePath="/subir" canDelete={session.role === "admin"}
           userId={session.userId}
           isAdmin={session.role === "admin"}
-          status={status} title="Facturas subidas" />
+          status={status} data={data} title="Facturas subidas" />
       </main>
     </>
   );

@@ -15,10 +15,9 @@ export async function GET(request: NextRequest) {
   }
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "No has iniciado sesión." }, { status: 401 });
+  // getClaims() verifica el token en local (claves asimétricas): sin viaje extra a Supabase Auth.
+  const { data: auth } = await supabase.auth.getClaims();
+  if (!auth?.claims?.sub) return NextResponse.json({ error: "No has iniciado sesión." }, { status: 401 });
 
   // RLS garantiza que solo usuarios con perfil puedan leer la fila.
   const { data: invoice } = await supabase
