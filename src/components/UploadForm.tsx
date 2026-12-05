@@ -1,12 +1,19 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { requireSupabaseEnv } from "@/lib/env";
-import { formatBytes, sanitizeFileName, TIME_ZONE } from "@/lib/format";
+import { formatBytes, formatDate, parseAmount, sanitizeFileName, TIME_ZONE } from "@/lib/format";
+import { sha256Hex } from "@/lib/hash";
 import { maybeCompressImage } from "@/lib/image";
 import { BUCKET, MAX_FILE_BYTES } from "@/lib/types";
+
+// El escáner solo se descarga cuando se usa la cámara.
+const DocumentScanner = dynamic(() => import("./DocumentScanner").then((m) => m.DocumentScanner), {
+  ssr: false,
+});
 
 type Status =
   | { kind: "idle" }
@@ -21,16 +28,6 @@ function todayInSpain(): string {
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
-}
-
-/** Acepta "12,50", "1.234,56", "1234.56"… Devuelve null si está vacío y NaN si es inválido. */
-function parseAmount(raw: string): number | null {
-  const s = raw.trim().replace(/\s|€/g, "");
-  if (!s) return null;
-  const normalized = s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s;
-  if (!/^-?\d+(\.\d{1,2})?$/.test(normalized)) return NaN;
-  const n = Number(normalized);
-  return Math.abs(n) < 1e10 ? n : NaN;
 }
 
 function isAllowed(file: File): boolean {
@@ -97,12 +94,22 @@ export function UploadForm() {
   const pickerRef = useRef<HTMLInputElement>(null);
 
   const [file, setFile] = useState<File | null>(null);
+  const [scanning, setScanning] = useState<File | null>(null);
   const [date, setDate] = useState(todayInSpain);
   const [concept, setConcept] = useState("");
   const [amount, setAmount] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
 
   const busy = status.kind === "working";
+
+  /** Foto de la cámara: se abre el escáner (recorte, enderezado y PDF). */
+  function onPhotoTaken(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0] ?? null;
+    e.target.value = "";
+    if (!f) return;
+    setStatus({ kind: "idle" });
+    setScanning(f);
+  }
 
   function onFileChosen(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0] ?? null;
@@ -142,6 +149,27 @@ export function UploadForm() {
 
     try {
       setStatus({ kind: "working", label: "Preparando…", progress: null });
+
+      // Mejora 10: avisar si este mismo archivo ya se subió antes.
+      const fileHash = await sha256Hex(file);
+      if (fileHash) {
+        const { data: dup } = await supabase
+          .from("invoices")
+          .select("invoice_date, concept, file_name")
+          .eq("file_hash", fileHash)
+          .limit(1)
+          .maybeSingle();
+        if (
+          dup &&
+          !window.confirm(
+            `Este archivo ya se subió (${formatDate(dup.invoice_date)} · ${dup.concept || dup.file_name}). ¿Subirlo igualmente?`,
+          )
+        ) {
+          setStatus({ kind: "idle" });
+          return;
+        }
+      }
+
       const toUpload = await maybeCompressImage(file);
 
       if (toUpload.size > MAX_FILE_BYTES) {
@@ -180,6 +208,7 @@ export function UploadForm() {
         invoice_date: date,
         concept: concept.trim() || null,
         amount: parsedAmount,
+        file_hash: fileHash,
       });
       if (error) throw new Error("No se ha podido guardar la factura en la base de datos.");
 
@@ -205,6 +234,20 @@ export function UploadForm() {
 
   return (
     <section className="space-y-4">
+      {scanning && (
+        <DocumentScanner
+          file={scanning}
+          onDone={(pdf) => {
+            setFile(pdf);
+            setScanning(null);
+          }}
+          onUseOriginal={() => {
+            setFile(scanning);
+            setScanning(null);
+          }}
+          onCancel={() => setScanning(null)}
+        />
+      )}
       <h1 className="text-2xl font-bold">Subir factura</h1>
 
       <form ref={formRef} onSubmit={onSubmit} className="space-y-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -215,7 +258,7 @@ export function UploadForm() {
           accept="image/*"
           capture="environment"
           className="hidden"
-          onChange={onFileChosen}
+          onChange={onPhotoTaken}
         />
         <input
           ref={pickerRef}
@@ -248,7 +291,7 @@ export function UploadForm() {
               className={`${bigBtn} border-brand-500 bg-brand-50 text-brand-700`}
             >
               <span className="text-2xl" aria-hidden>📷</span>
-              Hacer foto
+              Escanear factura
             </button>
             <button
               type="button"
@@ -261,8 +304,8 @@ export function UploadForm() {
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4">
+          <div className="min-w-0 space-y-1.5">
             <label htmlFor="fecha" className="block text-sm font-medium text-gray-700">
               Fecha
             </label>
@@ -275,9 +318,9 @@ export function UploadForm() {
               className="block h-12 w-full rounded-xl border border-gray-300 bg-white px-3 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
             />
           </div>
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <label htmlFor="importe" className="block text-sm font-medium text-gray-700">
-              Importe (€) <span className="font-normal text-gray-400">opcional</span>
+              Importe (€) <span className="font-normal text-gray-400">opc.</span>
             </label>
             <input
               id="importe"

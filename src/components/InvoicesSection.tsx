@@ -1,31 +1,49 @@
 import { createClient } from "@/lib/supabase/server";
 import { formatAmount, formatBytes, formatDate, formatMonthLabel, monthRange } from "@/lib/format";
-import type { Invoice } from "@/lib/types";
+import Link from "next/link";
+import { INVOICE_STATUSES, STATUS_LABELS, type Invoice, type InvoiceStatus } from "@/lib/types";
 import { MonthPicker } from "./MonthPicker";
 import { DeleteButton } from "./DeleteButton";
+import { EditInvoice } from "./EditInvoice";
+import { StatusSelect } from "./StatusSelect";
 
 export async function InvoicesSection({
   month,
   basePath,
   canDelete,
+  userId,
+  isAdmin,
+  status = null,
   title = "Facturas",
 }: {
   month: string;
   basePath: string;
   canDelete: boolean;
+  userId: string;
+  isAdmin: boolean;
+  status?: InvoiceStatus | null;
   title?: string;
 }) {
   const supabase = await createClient();
   const { from, to } = monthRange(month);
-  const { data, error } = await supabase
+  let query = supabase
     .from("invoices")
-    .select("id, file_path, file_name, mime_type, size_bytes, invoice_date, concept, amount, uploaded_by, created_at")
+    .select(
+      "id, file_path, file_name, mime_type, size_bytes, invoice_date, concept, amount, uploaded_by, created_at, status, file_hash, updated_at",
+    )
     .gte("invoice_date", from)
-    .lt("invoice_date", to)
+    .lt("invoice_date", to);
+  if (status) query = query.eq("status", status);
+  const { data, error } = await query
     .order("invoice_date", { ascending: false })
     .order("created_at", { ascending: false });
 
   const invoices = (data ?? []) as Invoice[];
+  const statusQuery = status ? `&estado=${status}` : "";
+  const chip = (active: boolean) =>
+    `rounded-full border px-3 py-1.5 text-sm font-medium ${
+      active ? "border-brand-600 bg-brand-600 text-white" : "border-gray-200 bg-white text-gray-700"
+    }`;
   const total = invoices.reduce((acc, i) => acc + (i.amount === null ? 0 : Number(i.amount) || 0), 0);
   const hasAmounts = invoices.some((i) => i.amount !== null);
 
@@ -41,7 +59,18 @@ export async function InvoicesSection({
         )}
       </div>
 
-      <MonthPicker month={month} basePath={basePath} />
+      <MonthPicker month={month} basePath={basePath} extraQuery={statusQuery} />
+
+      <nav aria-label="Filtrar por estado" className="flex flex-wrap gap-2">
+        <Link href={`${basePath}?mes=${month}`} scroll={false} className={chip(!status)}>
+          Todas
+        </Link>
+        {INVOICE_STATUSES.map((s) => (
+          <Link key={s} href={`${basePath}?mes=${month}&estado=${s}`} scroll={false} className={chip(status === s)}>
+            {STATUS_LABELS[s]}
+          </Link>
+        ))}
+      </nav>
 
       {error ? (
         <p className="rounded-xl bg-red-50 p-4 text-red-700">
@@ -49,7 +78,8 @@ export async function InvoicesSection({
         </p>
       ) : invoices.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-gray-300 bg-white p-8 text-center text-gray-500">
-          No hay facturas en {formatMonthLabel(month).toLowerCase()}.
+          No hay facturas{status ? ` con estado «${STATUS_LABELS[status].toLowerCase()}»` : ""} en{" "}
+          {formatMonthLabel(month).toLowerCase()}.
         </p>
       ) : (
         <>
@@ -59,13 +89,20 @@ export async function InvoicesSection({
           >
             <span aria-hidden>⬇</span> Descargar todo el mes (ZIP)
           </a>
+          <a
+            href={`/api/csv?month=${month}`}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-brand-200 bg-white px-4 text-base font-semibold text-brand-700 active:bg-brand-50"
+          >
+            <span aria-hidden>📊</span> Exportar el mes a Excel (CSV)
+          </a>
 
           <ul className="divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-200 bg-white">
             {invoices.map((inv) => {
               const amount = formatAmount(inv.amount);
               const isPdf = inv.mime_type === "application/pdf";
+              const canEdit = isAdmin || inv.uploaded_by === userId;
               return (
-                <li key={inv.id} className="flex items-center gap-3 p-3">
+                <li key={inv.id} className="flex flex-wrap items-center gap-3 p-3">
                   <div
                     aria-hidden
                     className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${
@@ -82,12 +119,16 @@ export async function InvoicesSection({
                       {inv.size_bytes ? <> · {formatBytes(inv.size_bytes)}</> : null}
                     </p>
                   </div>
+                  <StatusSelect id={inv.id} status={inv.status ?? "pendiente"} />
                   <a
                     href={`/api/descargar?id=${inv.id}`}
                     className="flex min-h-11 items-center rounded-xl bg-brand-50 px-3 text-sm font-semibold text-brand-700 active:bg-brand-100"
                   >
                     Descargar
                   </a>
+                  {canEdit && (
+                    <EditInvoice id={inv.id} invoiceDate={inv.invoice_date} concept={inv.concept} amount={inv.amount} />
+                  )}
                   {canDelete && <DeleteButton id={inv.id} label={inv.concept || inv.file_name} />}
                 </li>
               );

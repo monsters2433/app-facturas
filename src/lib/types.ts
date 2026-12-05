@@ -1,5 +1,18 @@
 export type Role = "admin" | "cliente";
 
+export const INVOICE_STATUSES = ["pendiente", "revisada", "contabilizada"] as const;
+export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+
+export const STATUS_LABELS: Record<InvoiceStatus, string> = {
+  pendiente: "Pendiente",
+  revisada: "Revisada",
+  contabilizada: "Contabilizada",
+};
+
+export function isInvoiceStatus(value: unknown): value is InvoiceStatus {
+  return typeof value === "string" && (INVOICE_STATUSES as readonly string[]).includes(value);
+}
+
 export type Invoice = {
   id: string;
   file_path: string;
@@ -11,6 +24,9 @@ export type Invoice = {
   amount: number | string | null;
   uploaded_by: string | null;
   created_at: string;
+  status: InvoiceStatus;
+  file_hash: string | null;
+  updated_at: string | null;
 };
 
 export const BUCKET = "facturas";
