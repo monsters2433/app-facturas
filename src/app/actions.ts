@@ -8,6 +8,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getSessionProfile } from "@/lib/auth";
 import { formatAmount, formatDate, isValidIsoDate, parseAmount } from "@/lib/format";
 import { BUCKET, isInvoiceStatus } from "@/lib/types";
+import { dropboxConfigured, uploadToDropbox } from "@/lib/integrations/dropbox";
+import { holdedConfigured, uploadToHolded } from "@/lib/integrations/holded";
 
 export type LoginState = { error: string | null; email?: string };
 
@@ -179,4 +181,83 @@ export async function notifyUpload(id: string): Promise<ActionResult> {
   } catch {
     return { ok: false, error: "No se ha podido enviar el aviso por email." };
   }
+}
+
+export type SyncState = "ok" | "error" | "off";
+export type SyncResult = { dropbox: SyncState; holded: SyncState; errors: string[] };
+
+/**
+ * Copia una factura ya guardada en Dropbox y en la bandeja de Holded.
+ * Solo hace lo que falte, así que sirve también para reintentar.
+ */
+export async function syncInvoice(id: string): Promise<SyncResult> {
+  const result: SyncResult = { dropbox: "off", holded: "off", errors: [] };
+  const session = await getSessionProfile();
+  if (!session?.role) return { ...result, errors: ["Tu sesión ha caducado. Vuelve a entrar."] };
+  if (typeof id !== "string" || !UUID_RE.test(id)) return { ...result, errors: ["Factura no válida."] };
+
+  const wantDropbox = dropboxConfigured();
+  const wantHolded = holdedConfigured();
+  if (!wantDropbox && !wantHolded) return result;
+
+  const supabase = await createClient();
+  const { data: inv } = await supabase
+    .from("invoices")
+    .select("id, file_path, file_name, mime_type, invoice_date, concept, dropbox_path, holded_id")
+    .eq("id", id)
+    .maybeSingle();
+  if (!inv) return { ...result, errors: ["La factura no existe."] };
+
+  const needDropbox = wantDropbox && !inv.dropbox_path;
+  const needHolded = wantHolded && !inv.holded_id;
+  if (wantDropbox && !needDropbox) result.dropbox = "ok";
+  if (wantHolded && !needHolded) result.holded = "ok";
+  if (!needDropbox && !needHolded) return result;
+
+  const { data: file, error: dlError } = await supabase.storage.from(BUCKET).download(inv.file_path);
+  if (dlError || !file) return { ...result, errors: ["No se ha podido leer el archivo guardado."] };
+  const data = await file.arrayBuffer();
+
+  const [dbx, hld] = await Promise.allSettled([
+    needDropbox
+      ? uploadToDropbox({ data, invoiceDate: inv.invoice_date, fileName: inv.file_name, concept: inv.concept })
+      : Promise.resolve(null),
+    needHolded ? uploadToHolded({ data, fileName: inv.file_name, mimeType: inv.mime_type }) : Promise.resolve(null),
+  ]);
+
+  const reason = (r: PromiseRejectedResult) =>
+    (r.reason instanceof Error ? r.reason.message : String(r.reason)).slice(0, 500);
+  const update = {
+    p_id: id,
+    p_dropbox_path: null as string | null,
+    p_dropbox_error: null as string | null,
+    p_holded_id: null as string | null,
+    p_holded_error: null as string | null,
+  };
+
+  if (needDropbox) {
+    if (dbx.status === "fulfilled") {
+      update.p_dropbox_path = dbx.value;
+      result.dropbox = "ok";
+    } else {
+      update.p_dropbox_error = reason(dbx);
+      result.dropbox = "error";
+      result.errors.push(`Dropbox: ${update.p_dropbox_error}`);
+    }
+  }
+  if (needHolded) {
+    if (hld.status === "fulfilled") {
+      update.p_holded_id = hld.value;
+      result.holded = "ok";
+    } else {
+      update.p_holded_error = reason(hld);
+      result.holded = "error";
+      result.errors.push(`Holded: ${update.p_holded_error}`);
+    }
+  }
+
+  await supabase.rpc("registrar_sync", update);
+  revalidatePath("/subir");
+  revalidatePath("/facturas");
+  return result;
 }

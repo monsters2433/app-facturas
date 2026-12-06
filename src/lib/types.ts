@@ -27,6 +27,10 @@ export type Invoice = {
   status: InvoiceStatus;
   file_hash: string | null;
   updated_at: string | null;
+  dropbox_path?: string | null;
+  dropbox_error?: string | null;
+  holded_id?: string | null;
+  holded_error?: string | null;
 };
 
 export const BUCKET = "facturas";

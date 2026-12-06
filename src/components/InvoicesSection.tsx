@@ -6,26 +6,30 @@ import { MonthPicker } from "./MonthPicker";
 import { DeleteButton } from "./DeleteButton";
 import { EditInvoice } from "./EditInvoice";
 import { StatusSelect } from "./StatusSelect";
+import { SyncBadges } from "./SyncBadges";
+import { dropboxConfigured } from "@/lib/integrations/dropbox";
+import { holdedConfigured } from "@/lib/integrations/holded";
 
 /**
  * Facturas del mes (y estado). La página lo llama a la vez que comprueba la sesión,
  * para no esperar una consulta detrás de la otra. RLS limita lo que se puede leer.
  */
+const BASE_COLUMNS =
+  "id, file_path, file_name, mime_type, size_bytes, invoice_date, concept, amount, uploaded_by, created_at, status, file_hash, updated_at";
+const SYNC_COLUMNS = ", dropbox_path, dropbox_error, holded_id, holded_error";
+
 export async function fetchInvoices(month: string, status: InvoiceStatus | null) {
   const supabase = await createClient();
   const { from, to } = monthRange(month);
-  let query = supabase
-    .from("invoices")
-    .select(
-      "id, file_path, file_name, mime_type, size_bytes, invoice_date, concept, amount, uploaded_by, created_at, status, file_hash, updated_at",
-    )
-    .gte("invoice_date", from)
-    .lt("invoice_date", to);
-  if (status) query = query.eq("status", status);
-  const { data, error } = await query
-    .order("invoice_date", { ascending: false })
-    .order("created_at", { ascending: false });
-  return { invoices: (data ?? []) as Invoice[], error };
+  const run = (columns: string) => {
+    let query = supabase.from("invoices").select(columns).gte("invoice_date", from).lt("invoice_date", to);
+    if (status) query = query.eq("status", status);
+    return query.order("invoice_date", { ascending: false }).order("created_at", { ascending: false });
+  };
+  let { data, error } = await run(BASE_COLUMNS + SYNC_COLUMNS);
+  // Si aún no se ha ejecutado la migración de Dropbox/Holded (columna inexistente), la lista sigue funcionando.
+  if (error?.code === "42703") ({ data, error } = await run(BASE_COLUMNS));
+  return { invoices: (data ?? []) as unknown as Invoice[], error };
 }
 
 export function InvoicesSection({
@@ -37,6 +41,7 @@ export function InvoicesSection({
   status = null,
   title = "Facturas",
   data,
+  integrations = { dropbox: dropboxConfigured(), holded: holdedConfigured() },
 }: {
   month: string;
   basePath: string;
@@ -47,6 +52,8 @@ export function InvoicesSection({
   title?: string;
   /** Resultado de fetchInvoices(), lanzado por la página en paralelo con la sesión. */
   data: Awaited<ReturnType<typeof fetchInvoices>>;
+  /** Qué conexiones tienen sus variables puestas en Vercel. */
+  integrations?: { dropbox: boolean; holded: boolean };
 }) {
   const { invoices, error } = data;
   const statusQuery = status ? `&estado=${status}` : "";
@@ -128,6 +135,15 @@ export function InvoicesSection({
                       {amount && <> · <span className="font-medium text-gray-700">{amount}</span></>}
                       {inv.size_bytes ? <> · {formatBytes(inv.size_bytes)}</> : null}
                     </p>
+                    <SyncBadges
+                      id={inv.id}
+                      dropboxPath={inv.dropbox_path}
+                      dropboxError={inv.dropbox_error}
+                      holdedId={inv.holded_id}
+                      holdedError={inv.holded_error}
+                      dropboxOn={integrations.dropbox}
+                      holdedOn={integrations.holded}
+                    />
                   </div>
                   <StatusSelect id={inv.id} status={inv.status ?? "pendiente"} />
                   <a
