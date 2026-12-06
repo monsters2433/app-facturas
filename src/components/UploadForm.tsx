@@ -125,10 +125,7 @@ export function UploadForm() {
       .then((guess) => {
         if (readId.current !== id) return;
         let found = false;
-        if (guess.date && !dateTouched.current) {
-          setDate(guess.date);
-          found = true;
-        }
+        // La fecha no se toma del documento: siempre es la de hoy (se puede cambiar a mano).
         if (guess.amount !== null && !amountTouched.current) {
           setAmount(guess.amount.toFixed(2).replace(".", ","));
           found = true;
