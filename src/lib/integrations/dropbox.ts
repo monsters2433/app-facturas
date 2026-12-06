@@ -2,8 +2,9 @@ import "server-only";
 import { asciiJson, dropboxPathFor } from "./dropboxPath";
 
 /**
- * Copia de cada factura en Dropbox (app de tipo "App folder": todo va a Aplicaciones/<app>/).
+ * Copia de cada factura en Dropbox.
  * Variables en Vercel: DROPBOX_APP_KEY, DROPBOX_APP_SECRET, DROPBOX_REFRESH_TOKEN.
+ * Opcional: DROPBOX_FOLDER (carpeta destino). Requiere una app con acceso "Full Dropbox".
  * Si faltan, no se copia nada y la subida funciona igual.
  */
 export function dropboxConfigured(): boolean {
@@ -39,7 +40,12 @@ export async function uploadToDropbox(opts: {
   concept: string | null;
 }): Promise<string> {
   const token = await getAccessToken();
-  const path = dropboxPathFor(opts.invoiceDate, opts.fileName, opts.concept);
+  const path = dropboxPathFor(
+    opts.invoiceDate,
+    opts.fileName,
+    opts.concept,
+    process.env.DROPBOX_FOLDER || undefined,
+  );
   const res = await fetch("https://content.dropboxapi.com/2/files/upload", {
     method: "POST",
     headers: {

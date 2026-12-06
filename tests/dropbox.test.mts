@@ -1,10 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { asciiJson, cleanSegment, dropboxPathFor } from "../src/lib/integrations/dropboxPath.ts";
+import { asciiJson, cleanSegment, DEFAULT_DROPBOX_FOLDER, dropboxPathFor } from "../src/lib/integrations/dropboxPath.ts";
 
-test("dropboxPathFor: carpeta por mes y nombre con fecha y concepto", () => {
-  assert.equal(dropboxPathFor("2026-12-03", "ticket.pdf", "Gasolina"), "/2026-12/2026-12-03 - Gasolina - ticket.pdf");
-  assert.equal(dropboxPathFor("2026-01-15", "a.jpg", null), "/2026-01/2026-01-15 - a.jpg");
+test("dropboxPathFor: carpeta por defecto, nombre con fecha y concepto", () => {
+  assert.equal(
+    dropboxPathFor("2026-12-03", "ticket.pdf", "Gasolina"),
+    "/GESTION DE PROYECTOS/2_Facturas/Recibidas/ALEIX_FACTURAS/2026-12-03 - Gasolina - ticket.pdf",
+  );
+  assert.equal(dropboxPathFor("2026-01-15", "a.jpg", null, DEFAULT_DROPBOX_FOLDER), `${DEFAULT_DROPBOX_FOLDER}/2026-01-15 - a.jpg`);
+});
+
+test("dropboxPathFor: admite otra carpeta con o sin barras", () => {
+  assert.equal(dropboxPathFor("2026-02-01", "f.pdf", null, "Facturas/2026/"), "/Facturas/2026/2026-02-01 - f.pdf");
 });
 
 test("cleanSegment quita caracteres no válidos", () => {

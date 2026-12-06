@@ -18,11 +18,19 @@ export function cleanSegment(s: string): string {
     .slice(0, 120);
 }
 
-/** Ruta de destino: /AAAA-MM/AAAA-MM-DD - concepto - nombre.ext */
-export function dropboxPathFor(invoiceDate: string, fileName: string, concept: string | null): string {
-  const month = invoiceDate.slice(0, 7);
+/** Carpeta por defecto en Dropbox (raíz de "Todos los archivos"). Se puede cambiar con DROPBOX_FOLDER en Vercel. */
+export const DEFAULT_DROPBOX_FOLDER = "/GESTION DE PROYECTOS/2_Facturas/Recibidas/ALEIX_FACTURAS";
+
+/** Ruta de destino: <carpeta>/AAAA-MM-DD - concepto - nombre.ext */
+export function dropboxPathFor(
+  invoiceDate: string,
+  fileName: string,
+  concept: string | null,
+  folder: string = DEFAULT_DROPBOX_FOLDER,
+): string {
+  const base = ("/" + folder.trim().replace(/^\/+|\/+$/g, "")).replace(/\/+$/, "");
   const name = [invoiceDate, concept ? cleanSegment(concept) : "", cleanSegment(fileName) || "factura"]
     .filter(Boolean)
     .join(" - ");
-  return `/${month}/${name}`;
+  return `${base}/${name}`;
 }
