@@ -32,6 +32,26 @@ async function getAccessToken(): Promise<string> {
   return json.access_token;
 }
 
+/**
+ * Las cuentas de empresa tienen un espacio personal (p. ej. "Alejo Lozal") y la raíz del equipo
+ * donde están las carpetas compartidas. Sin esta cabecera, las rutas se resuelven en el espacio personal.
+ */
+async function getPathRootHeader(token: string): Promise<string | null> {
+  const res = await fetch("https://api.dropboxapi.com/2/users/get_current_account", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) return null;
+  const json = (await res.json()) as {
+    root_info?: { root_namespace_id?: string; home_namespace_id?: string };
+  };
+  const root = json.root_info?.root_namespace_id;
+  const home = json.root_info?.home_namespace_id;
+  if (!root || root === home) return null;
+  return asciiJson({ ".tag": "root", root });
+}
+
 /** Sube el archivo y devuelve la ruta final (Dropbox renombra si ya existe). */
 export async function uploadToDropbox(opts: {
   data: ArrayBuffer;
@@ -40,6 +60,7 @@ export async function uploadToDropbox(opts: {
   concept: string | null;
 }): Promise<string> {
   const token = await getAccessToken();
+  const pathRoot = process.env.DROPBOX_PATH_ROOT === "off" ? null : await getPathRootHeader(token);
   const path = dropboxPathFor(
     opts.invoiceDate,
     opts.fileName,
@@ -52,6 +73,7 @@ export async function uploadToDropbox(opts: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/octet-stream",
       "Dropbox-API-Arg": asciiJson({ path, mode: "add", autorename: true, mute: false }),
+      ...(pathRoot ? { "Dropbox-API-Path-Root": pathRoot } : {}),
     },
     body: opts.data,
     cache: "no-store",
