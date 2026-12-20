@@ -45,7 +45,8 @@ async function getSelectUser(token: string): Promise<string | null> {
   if (id) return id;
   const email = process.env.DROPBOX_MEMBER_EMAIL?.trim();
   if (!email) return null;
-  if (cachedMember?.key === email) return cachedMember.id;
+  const cached = cachedMember;
+  if (cached && cached.key === email) return cached.id;
   const res = await fetch("https://api.dropboxapi.com/2/team/members/get_info", {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
