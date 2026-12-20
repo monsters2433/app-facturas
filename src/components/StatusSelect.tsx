@@ -19,7 +19,7 @@ export function StatusSelect({ id, status }: { id: string; status: InvoiceStatus
   const router = useRouter();
 
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col items-start">
       <select
         aria-label="Estado de la factura"
         value={value}

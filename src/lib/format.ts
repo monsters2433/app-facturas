@@ -63,7 +63,7 @@ export function formatAmount(amount: number | string | null | undefined): string
   if (amount === null || amount === undefined || amount === "") return null;
   const n = typeof amount === "string" ? Number(amount) : amount;
   if (!Number.isFinite(n)) return null;
-  return new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(n);
+  return new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR", useGrouping: "always" }).format(n);
 }
 
 export function formatBytes(bytes: number | null | undefined): string {

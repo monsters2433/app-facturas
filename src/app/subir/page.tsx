@@ -23,7 +23,7 @@ export default async function SubirPage({
 
   return (
     <>
-      <AppHeader email={session.email} role={session.role} />
+      <AppHeader email={session.email} role={session.role} current="subir" />
       <main className="mx-auto max-w-2xl space-y-8 px-4 py-6 pb-[calc(2rem+env(safe-area-inset-bottom))]">
         <UploadForm />
         <InvoicesSection month={month} basePath="/subir" canDelete={session.role === "admin"}

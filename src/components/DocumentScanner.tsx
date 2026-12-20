@@ -169,15 +169,15 @@ export function DocumentScanner({
       role="dialog"
       aria-modal="true"
       aria-label="Escanear documento"
-      className="fixed inset-0 z-50 flex flex-col bg-gray-950 text-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-0 z-50 m-0 flex flex-col bg-gray-950 text-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
       <div className="flex items-center justify-between px-4 py-3">
-        <button type="button" onClick={onCancel} className="min-h-11 rounded-xl px-2 text-sm font-medium text-gray-300">
+        <button type="button" onClick={onCancel} className="min-h-11 shrink-0 whitespace-nowrap rounded-xl px-2 text-sm font-medium text-gray-300">
           Cancelar
         </button>
-        <p className="font-semibold">Escanear factura</p>
-        <button type="button" onClick={onUseOriginal} className="min-h-11 rounded-xl px-2 text-sm font-medium text-gray-300">
-          Usar foto tal cual
+        <p className="min-w-0 truncate px-1 font-semibold">Escanear</p>
+        <button type="button" onClick={onUseOriginal} className="min-h-11 shrink-0 whitespace-nowrap rounded-xl px-2 text-sm font-medium text-gray-300">
+          Usar original
         </button>
       </div>
 

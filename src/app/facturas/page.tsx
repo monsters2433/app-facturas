@@ -22,7 +22,7 @@ export default async function FacturasPage({
 
   return (
     <>
-      <AppHeader email={session.email} role={session.role} />
+      <AppHeader email={session.email} role={session.role} current="facturas" />
       <main className="mx-auto max-w-2xl px-4 py-6 pb-[calc(2rem+env(safe-area-inset-bottom))]">
         <InvoicesSection month={month} basePath="/facturas" canDelete={session.role === "admin"}
           userId={session.userId}

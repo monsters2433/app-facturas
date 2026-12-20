@@ -2,7 +2,19 @@ import Link from "next/link";
 import { logout } from "@/app/actions";
 import type { Role } from "@/lib/types";
 
-export function AppHeader({ email, role }: { email: string | null; role: Role }) {
+const tab = (active: boolean) =>
+  `rounded-full px-3 py-1.5 font-medium ${active ? "bg-brand-600 text-white" : "bg-brand-50 text-brand-700"}`;
+
+export function AppHeader({
+  email,
+  role,
+  current,
+}: {
+  email: string | null;
+  role: Role;
+  /** Pestaña en la que está el usuario, para resaltarla. */
+  current?: "subir" | "facturas";
+}) {
   return (
     <header className="sticky top-0 z-20 border-b border-black/5 bg-white/90 backdrop-blur pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3">
@@ -27,10 +39,14 @@ export function AppHeader({ email, role }: { email: string | null; role: Role })
       </div>
       {role && (
         <nav className="mx-auto flex max-w-2xl gap-2 px-4 pb-3 text-sm">
-          <Link href="/subir" className="rounded-full bg-brand-50 px-3 py-1.5 font-medium text-brand-700">
+          <Link href="/subir" className={tab(current === "subir")} aria-current={current === "subir" ? "page" : undefined}>
             Subir
           </Link>
-          <Link href="/facturas" className="rounded-full bg-brand-50 px-3 py-1.5 font-medium text-brand-700">
+          <Link
+            href="/facturas"
+            className={tab(current === "facturas")}
+            aria-current={current === "facturas" ? "page" : undefined}
+          >
             Ver por meses
           </Link>
         </nav>

@@ -23,7 +23,7 @@ function Badge({ label, state, title }: { label: string; state: "ok" | "error" |
         : "bg-gray-100 text-gray-500";
   const mark = state === "ok" ? "✓" : state === "error" ? "✕" : "…";
   return (
-    <span title={title} className={`rounded-full px-2 py-0.5 text-xs font-medium ${style}`}>
+    <span title={title} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${style}`}>
       {mark} {label}
     </span>
   );

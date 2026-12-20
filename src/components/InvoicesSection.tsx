@@ -66,10 +66,10 @@ export function InvoicesSection({
 
   return (
     <section className="space-y-4">
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="text-xl font-semibold">{title}</h2>
         {invoices.length > 0 && (
-          <p className="text-sm text-gray-500">
+          <p className="whitespace-nowrap text-sm text-gray-500">
             {invoices.length} {invoices.length === 1 ? "factura" : "facturas"}
             {hasAmounts && <> · {formatAmount(total)}</>}
           </p>
@@ -110,7 +110,7 @@ export function InvoicesSection({
             href={`/api/csv?month=${month}`}
             className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-brand-200 bg-white px-4 text-base font-semibold text-brand-700 active:bg-brand-50"
           >
-            <span aria-hidden>📊</span> Exportar el mes a Excel (CSV)
+            <span aria-hidden>📊</span> Exportar a Excel (CSV)
           </a>
 
           <ul className="divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-200 bg-white">
@@ -119,33 +119,39 @@ export function InvoicesSection({
               const isPdf = inv.mime_type === "application/pdf";
               const canEdit = isAdmin || inv.uploaded_by === userId;
               return (
-                <li key={inv.id} className="flex flex-wrap items-center gap-3 p-3">
-                  <div
-                    aria-hidden
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${
-                      isPdf ? "bg-red-50 text-red-600" : "bg-brand-50 text-brand-700"
-                    }`}
-                  >
-                    {isPdf ? "PDF" : "IMG"}
+                <li key={inv.id} className="flex flex-wrap items-center gap-2 p-3">
+                  {/* Fila 1: icono, datos y estado a todo el ancho, para que el título y la fecha no se corten en el móvil */}
+                  <div className="flex min-w-0 basis-full items-start gap-3">
+                    <div
+                      aria-hidden
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${
+                        isPdf ? "bg-red-50 text-red-600" : "bg-brand-50 text-brand-700"
+                      }`}
+                    >
+                      {isPdf ? "PDF" : "IMG"}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words font-medium leading-snug">{inv.concept || inv.file_name}</p>
+                      <p className="text-sm text-gray-500">
+                        {formatDate(inv.invoice_date)}
+                        {amount && <> · <span className="font-medium text-gray-700">{amount}</span></>}
+                        {inv.size_bytes ? <> · {formatBytes(inv.size_bytes)}</> : null}
+                      </p>
+                      <SyncBadges
+                        id={inv.id}
+                        dropboxPath={inv.dropbox_path}
+                        dropboxError={inv.dropbox_error}
+                        holdedId={inv.holded_id}
+                        holdedError={inv.holded_error}
+                        dropboxOn={integrations.dropbox}
+                        holdedOn={integrations.holded}
+                      />
+                      <div className="mt-2">
+                        <StatusSelect id={inv.id} status={inv.status ?? "pendiente"} />
+                      </div>
+                    </div>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{inv.concept || inv.file_name}</p>
-                    <p className="truncate text-sm text-gray-500">
-                      {formatDate(inv.invoice_date)}
-                      {amount && <> · <span className="font-medium text-gray-700">{amount}</span></>}
-                      {inv.size_bytes ? <> · {formatBytes(inv.size_bytes)}</> : null}
-                    </p>
-                    <SyncBadges
-                      id={inv.id}
-                      dropboxPath={inv.dropbox_path}
-                      dropboxError={inv.dropbox_error}
-                      holdedId={inv.holded_id}
-                      holdedError={inv.holded_error}
-                      dropboxOn={integrations.dropbox}
-                      holdedOn={integrations.holded}
-                    />
-                  </div>
-                  <StatusSelect id={inv.id} status={inv.status ?? "pendiente"} />
+                  {/* Fila 2: acciones */}
                   <a
                     href={`/api/descargar?id=${inv.id}`}
                     className="flex min-h-11 items-center rounded-xl bg-brand-50 px-3 text-sm font-semibold text-brand-700 active:bg-brand-100"
