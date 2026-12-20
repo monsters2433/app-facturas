@@ -1,5 +1,5 @@
 import "server-only";
-import { asciiJson, dropboxPathFor, memberIdFromInfo, pathRootHeaderFor } from "./dropboxPath";
+import { asciiJson, dropboxPathFor, memberIdFromInfo, pathRootHeaderFor, pathRootNamespaceFor } from "./dropboxPath";
 
 /**
  * Copia de cada factura en Dropbox.
@@ -7,6 +7,8 @@ import { asciiJson, dropboxPathFor, memberIdFromInfo, pathRootHeaderFor } from "
  * Opcional: DROPBOX_FOLDER (carpeta destino). Requiere una app con acceso "Full Dropbox".
  * Con un token de equipo (Dropbox Business) hay que indicar a qué miembro se sube:
  * DROPBOX_MEMBER_ID (dbmid:...) o DROPBOX_MEMBER_EMAIL (se busca el id; permiso members.read).
+ * Para guardar dentro de una carpeta de equipo: DROPBOX_TEAM_FOLDER_ID (id numérico) y DROPBOX_FOLDER
+ * relativo a esa carpeta (p. ej. 2_Facturas/Recibidas/ALEIX_FACTURAS).
  * Si faltan, no se copia nada y la subida funciona igual.
  */
 export function dropboxConfigured(): boolean {
@@ -70,6 +72,9 @@ async function getSelectUser(token: string): Promise<string | null> {
  * donde están las carpetas compartidas. Sin esta cabecera, las rutas se resuelven en el espacio personal.
  */
 async function getPathRootHeader(token: string, selectUser: string | null): Promise<string | null> {
+  // Carpeta de equipo fija (DROPBOX_TEAM_FOLDER_ID): las rutas empiezan dentro de esa carpeta.
+  const teamFolder = process.env.DROPBOX_TEAM_FOLDER_ID?.trim();
+  if (teamFolder) return pathRootNamespaceFor(teamFolder);
   const res = await fetch("https://api.dropboxapi.com/2/users/get_current_account", {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, ...(selectUser ? { "Dropbox-API-Select-User": selectUser } : {}) },

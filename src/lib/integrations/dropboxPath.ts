@@ -61,3 +61,8 @@ export function pathRootHeaderFor(rootNamespaceId: string | null | undefined): s
   if (!rootNamespaceId) return null;
   return asciiJson({ ".tag": "root", root: rootNamespaceId });
 }
+
+/** Cabecera Path-Root para una carpeta de equipo (su namespace es el team_folder_id). */
+export function pathRootNamespaceFor(namespaceId: string): string {
+  return asciiJson({ ".tag": "namespace_id", namespace_id: namespaceId });
+}
