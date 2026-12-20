@@ -119,33 +119,39 @@ export function InvoicesSection({
               const isPdf = inv.mime_type === "application/pdf";
               const canEdit = isAdmin || inv.uploaded_by === userId;
               return (
-                <li key={inv.id} className="flex flex-wrap items-center gap-3 p-3">
-                  <div
-                    aria-hidden
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${
-                      isPdf ? "bg-red-50 text-red-600" : "bg-brand-50 text-brand-700"
-                    }`}
-                  >
-                    {isPdf ? "PDF" : "IMG"}
+                <li key={inv.id} className="flex flex-wrap items-center gap-2 p-3">
+                  {/* Fila 1: icono, datos y estado a todo el ancho, para que el título y la fecha no se corten en el móvil */}
+                  <div className="flex min-w-0 basis-full items-start gap-3">
+                    <div
+                      aria-hidden
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${
+                        isPdf ? "bg-red-50 text-red-600" : "bg-brand-50 text-brand-700"
+                      }`}
+                    >
+                      {isPdf ? "PDF" : "IMG"}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words font-medium leading-snug">{inv.concept || inv.file_name}</p>
+                      <p className="text-sm text-gray-500">
+                        {formatDate(inv.invoice_date)}
+                        {amount && <> · <span className="font-medium text-gray-700">{amount}</span></>}
+                        {inv.size_bytes ? <> · {formatBytes(inv.size_bytes)}</> : null}
+                      </p>
+                      <SyncBadges
+                        id={inv.id}
+                        dropboxPath={inv.dropbox_path}
+                        dropboxError={inv.dropbox_error}
+                        holdedId={inv.holded_id}
+                        holdedError={inv.holded_error}
+                        dropboxOn={integrations.dropbox}
+                        holdedOn={integrations.holded}
+                      />
+                      <div className="mt-2">
+                        <StatusSelect id={inv.id} status={inv.status ?? "pendiente"} />
+                      </div>
+                    </div>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{inv.concept || inv.file_name}</p>
-                    <p className="truncate text-sm text-gray-500">
-                      {formatDate(inv.invoice_date)}
-                      {amount && <> · <span className="font-medium text-gray-700">{amount}</span></>}
-                      {inv.size_bytes ? <> · {formatBytes(inv.size_bytes)}</> : null}
-                    </p>
-                    <SyncBadges
-                      id={inv.id}
-                      dropboxPath={inv.dropbox_path}
-                      dropboxError={inv.dropbox_error}
-                      holdedId={inv.holded_id}
-                      holdedError={inv.holded_error}
-                      dropboxOn={integrations.dropbox}
-                      holdedOn={integrations.holded}
-                    />
-                  </div>
-                  <StatusSelect id={inv.id} status={inv.status ?? "pendiente"} />
+                  {/* Fila 2: acciones */}
                   <a
                     href={`/api/descargar?id=${inv.id}`}
                     className="flex min-h-11 items-center rounded-xl bg-brand-50 px-3 text-sm font-semibold text-brand-700 active:bg-brand-100"
