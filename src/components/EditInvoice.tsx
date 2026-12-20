@@ -48,7 +48,7 @@ export function EditInvoice({
 
   return (
     <form
-      className="mt-3 basis-full space-y-3 rounded-xl bg-gray-50 p-3"
+      className="order-last mt-1 basis-full space-y-3 rounded-xl bg-gray-50 p-3"
       onSubmit={(e) => {
         e.preventDefault();
         setError(null);

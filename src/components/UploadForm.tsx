@@ -440,12 +440,12 @@ export function UploadForm() {
         )}
         {file && reading.kind === "found" && (
           <p aria-live="polite" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-            He rellenado la fecha y/o el importe leyendo la factura. Revísalos antes de subir.
+            He rellenado el importe leyendo la factura. Revísalo antes de subir.
           </p>
         )}
         {file && reading.kind === "none" && (
           <p aria-live="polite" className="text-sm text-gray-500">
-            No he podido leer la fecha ni el importe: escríbelos a mano.
+            No he podido leer el importe: si quieres, escríbelo a mano.
           </p>
         )}
 

@@ -66,10 +66,10 @@ export function InvoicesSection({
 
   return (
     <section className="space-y-4">
-      <div className="flex items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="text-xl font-semibold">{title}</h2>
         {invoices.length > 0 && (
-          <p className="text-sm text-gray-500">
+          <p className="whitespace-nowrap text-sm text-gray-500">
             {invoices.length} {invoices.length === 1 ? "factura" : "facturas"}
             {hasAmounts && <> · {formatAmount(total)}</>}
           </p>
@@ -110,7 +110,7 @@ export function InvoicesSection({
             href={`/api/csv?month=${month}`}
             className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-brand-200 bg-white px-4 text-base font-semibold text-brand-700 active:bg-brand-50"
           >
-            <span aria-hidden>📊</span> Exportar el mes a Excel (CSV)
+            <span aria-hidden>📊</span> Exportar a Excel (CSV)
           </a>
 
           <ul className="divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-200 bg-white">
