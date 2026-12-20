@@ -345,11 +345,11 @@ export function enhanceCanvas(canvas: HTMLCanvasElement, mode: ScanMode): HTMLCa
   return out;
 }
 
-/** PDF de una página con una imagen JPEG (sin librerías). */
-export function jpegToPdf(jpeg: Uint8Array, width: number, height: number): Uint8Array {
-  // Página A4 de ancho (595 pt) y alto proporcional a la imagen.
+export type PdfPage = { jpeg: Uint8Array; width: number; height: number };
+
+/** PDF con una página por imagen JPEG (sin librerías). Cada página es de ancho A4 y alto proporcional. */
+export function jpegsToPdf(pages: PdfPage[]): Uint8Array {
   const pageW = 595.28;
-  const pageH = Math.round((pageW * height) / width * 100) / 100;
   const enc = new TextEncoder();
   const chunks: Uint8Array[] = [];
   const offsets: number[] = [];
@@ -365,27 +365,33 @@ export function jpegToPdf(jpeg: Uint8Array, width: number, height: number): Uint
     for (const p of Array.isArray(body) ? body : [body]) push(p);
     push("\nendobj\n");
   };
-  const content = `q ${pageW} 0 0 ${pageH} 0 0 cm /Im0 Do Q`;
 
+  // Objetos: 1 catálogo, 2 páginas; por cada página i: 3+3i página, 4+3i imagen, 5+3i contenido.
+  const n = pages.length;
   push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
   obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
-  obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-  obj(
-    3,
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`,
-  );
-  obj(4, [
-    `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`,
-    jpeg,
-    "\nendstream",
-  ]);
-  obj(5, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+  obj(2, `<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + 3 * i} 0 R`).join(" ")}] /Count ${n} >>`);
+  pages.forEach(({ jpeg, width, height }, i) => {
+    const pageH = Math.round(((pageW * height) / width) * 100) / 100;
+    const content = `q ${pageW} 0 0 ${pageH} 0 0 cm /Im0 Do Q`;
+    obj(
+      3 + 3 * i,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /XObject << /Im0 ${4 + 3 * i} 0 R >> >> /Contents ${5 + 3 * i} 0 R >>`,
+    );
+    obj(4 + 3 * i, [
+      `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`,
+      jpeg,
+      "\nendstream",
+    ]);
+    obj(5 + 3 * i, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+  });
 
+  const total = 3 + 3 * n;
   const xref = length;
-  let table = "xref\n0 6\n0000000000 65535 f \n";
-  for (let i = 1; i <= 5; i++) table += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
+  let table = `xref\n0 ${total}\n0000000000 65535 f \n`;
+  for (let i = 1; i < total; i++) table += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
   push(table);
-  push(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
 
   const out = new Uint8Array(length);
   let pos = 0;
@@ -396,11 +402,36 @@ export function jpegToPdf(jpeg: Uint8Array, width: number, height: number): Uint
   return out;
 }
 
-/** Del lienzo final a un archivo PDF listo para subir. */
-export async function canvasToPdfFile(canvas: HTMLCanvasElement, baseName: string): Promise<File> {
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
-  if (!blob) throw new Error("No se ha podido generar la imagen escaneada.");
-  const jpeg = new Uint8Array(await blob.arrayBuffer());
-  const pdf = jpegToPdf(jpeg, canvas.width, canvas.height);
+/** PDF de una página con una imagen JPEG. */
+export function jpegToPdf(jpeg: Uint8Array, width: number, height: number): Uint8Array {
+  return jpegsToPdf([{ jpeg, width, height }]);
+}
+
+/** Gira un lienzo 90° (a la derecha si quarters es 1, a la izquierda si es -1). */
+export function rotateCanvas(canvas: HTMLCanvasElement, quarters: 1 | -1 = 1): HTMLCanvasElement {
+  const out = document.createElement("canvas");
+  out.width = canvas.height;
+  out.height = canvas.width;
+  const ctx = out.getContext("2d")!;
+  if (quarters === 1) ctx.setTransform(0, 1, -1, 0, out.width, 0);
+  else ctx.setTransform(0, -1, 1, 0, 0, out.height);
+  ctx.drawImage(canvas, 0, 0);
+  return out;
+}
+
+/** De uno o varios lienzos finales (una página cada uno) a un archivo PDF listo para subir. */
+export async function canvasesToPdfFile(canvases: HTMLCanvasElement[], baseName: string): Promise<File> {
+  const pages: PdfPage[] = [];
+  for (const canvas of canvases) {
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    if (!blob) throw new Error("No se ha podido generar la imagen escaneada.");
+    pages.push({ jpeg: new Uint8Array(await blob.arrayBuffer()), width: canvas.width, height: canvas.height });
+  }
+  const pdf = jpegsToPdf(pages);
   return new File([pdf as BlobPart], `${baseName}.pdf`, { type: "application/pdf", lastModified: Date.now() });
+}
+
+/** Del lienzo final a un archivo PDF de una página. */
+export function canvasToPdfFile(canvas: HTMLCanvasElement, baseName: string): Promise<File> {
+  return canvasesToPdfFile([canvas], baseName);
 }

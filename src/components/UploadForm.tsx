@@ -319,6 +319,10 @@ export function UploadForm() {
             chooseFile(scanning);
             setScanning(null);
           }}
+          onRetake={() => {
+            setScanning(null);
+            cameraRef.current?.click();
+          }}
           onCancel={() => setScanning(null)}
         />
       )}

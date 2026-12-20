@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { amountToInput, isValidIsoDate, monthRange, parseAmount, sanitizeFileName } from "../src/lib/format.ts";
 import { csvCell, invoicesToCsv } from "../src/lib/csv.ts";
-import { applyHomography, detectDocumentInPixels, homography, jpegToPdf, type Quad } from "../src/lib/scan.ts";
+import { applyHomography, detectDocumentInPixels, homography, jpegToPdf, jpegsToPdf, type Quad } from "../src/lib/scan.ts";
 
 test("format: importes, fechas y nombres", () => {
   assert.equal(parseAmount("1.234,56"), 1234.56);
@@ -58,4 +58,26 @@ test("scan: el PDF tiene cabecera, imagen y xref coherente", () => {
   assert.ok(text.includes("/Subtype /Image /Width 10 /Height 20"));
   const xref = Number(/startxref\n(\d+)/.exec(text)![1]);
   assert.ok(text.slice(xref).startsWith("xref"));
+});
+
+test("scan: PDF de varias páginas con xref coherente", () => {
+  const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+  const pdf = jpegsToPdf([
+    { jpeg: jpg, width: 10, height: 20 },
+    { jpeg: jpg, width: 30, height: 40 },
+    { jpeg: jpg, width: 50, height: 60 },
+  ]);
+  const text = new TextDecoder("latin1").decode(pdf);
+  assert.ok(text.includes("/Count 3"));
+  assert.ok(text.includes("/Kids [3 0 R 6 0 R 9 0 R]"));
+  assert.ok(text.includes("/Width 50 /Height 60"));
+  const xref = Number(/startxref\n(\d+)/.exec(text)![1]);
+  const table = text.slice(xref);
+  assert.ok(table.startsWith("xref\n0 12\n"));
+  // Cada entrada del xref apunta al "N 0 obj" correspondiente.
+  const entries = table.split("\n").slice(3, 12);
+  entries.forEach((line, i) => {
+    const off = Number(line.slice(0, 10));
+    assert.ok(text.slice(off).startsWith(`${i + 1} 0 obj`), `objeto ${i + 1}`);
+  });
 });
