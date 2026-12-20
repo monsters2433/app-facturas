@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  canvasToPdfFile,
+  canvasesToPdfFile,
   defaultQuad,
   detectDocument,
   enhanceCanvas,
   loadImageToCanvas,
+  rotateCanvas,
   warpDocument,
   type Quad,
   type ScanMode,
@@ -29,13 +30,20 @@ export function DocumentScanner({
   file,
   onDone,
   onUseOriginal,
+  onRetake,
   onCancel,
 }: {
   file: File;
   onDone: (pdf: File) => void;
   onUseOriginal: () => void;
+  /** Descarta esta foto y vuelve a abrir la cámara. */
+  onRetake: () => void;
   onCancel: () => void;
 }) {
+  // Foto que se está escaneando ahora (cambia al añadir otra página) y páginas ya terminadas.
+  const [current, setCurrent] = useState<File>(file);
+  const [pages, setPages] = useState<HTMLCanvasElement[]>([]);
+  const nextPhotoRef = useRef<HTMLInputElement | null>(null);
   const [stage, setStage] = useState<Stage>({ kind: "loading" });
   const [quad, setQuad] = useState<Quad | null>(null);
   const [mode, setMode] = useState<ScanMode>("bn");
@@ -74,7 +82,7 @@ export function DocumentScanner({
     let cancelled = false;
     (async () => {
       try {
-        const canvas = await loadImageToCanvas(file);
+        const canvas = await loadImageToCanvas(current);
         if (cancelled) return;
         sourceRef.current = canvas;
         setSize({ w: canvas.width, h: canvas.height });
@@ -90,7 +98,7 @@ export function DocumentScanner({
     return () => {
       cancelled = true;
     };
-  }, [file]);
+  }, [current]);
 
   // Evita que la página de debajo se desplace mientras el escáner está abierto.
   useEffect(() => {
@@ -150,12 +158,50 @@ export function DocumentScanner({
     }, 30);
   }
 
+  /** Gira la foto 90° (para fotos hechas de lado) y vuelve a buscar los bordes. */
+  function rotateSource() {
+    const src = sourceRef.current;
+    if (!src) return;
+    const rotated = rotateCanvas(src, 1);
+    sourceRef.current = rotated;
+    setSize({ w: rotated.width, h: rotated.height });
+    setImageUrl(rotated.toDataURL("image/jpeg", 0.8));
+    const found = detectDocument(rotated);
+    setDetected(Boolean(found));
+    setQuad(found ?? defaultQuad(rotated.width, rotated.height));
+  }
+
+  /** Gira el resultado ya escaneado 90°. */
+  function rotateResult() {
+    const warped = warpedRef.current;
+    if (!warped) return;
+    warpedRef.current = rotateCanvas(warped, 1);
+    render(mode);
+  }
+
+  /** Pide la foto de la página siguiente. La actual solo se guarda cuando llega la nueva foto. */
+  function addPage() {
+    nextPhotoRef.current?.click();
+  }
+
+  function onNextPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0] ?? null;
+    e.target.value = "";
+    if (!f || !finalRef.current) return; // canceló la cámara: se queda como estaba
+    setPages((prev) => [...prev, finalRef.current!]);
+    setQuad(null);
+    setImageUrl(null);
+    setPreviewUrl(null);
+    setStage({ kind: "loading" });
+    setCurrent(f);
+  }
+
   async function finish() {
     if (!finalRef.current) return;
     setStage({ kind: "processing" });
     try {
       const base = (file.name.replace(/\.[^.]+$/, "") || "factura").slice(0, 60);
-      onDone(await canvasToPdfFile(finalRef.current, `${base}-escaneada`));
+      onDone(await canvasesToPdfFile([...pages, finalRef.current], `${base}-escaneada`));
     } catch {
       setStage({ kind: "error", message: "No se ha podido crear el PDF." });
     }
@@ -175,11 +221,20 @@ export function DocumentScanner({
         <button type="button" onClick={onCancel} className="min-h-11 shrink-0 whitespace-nowrap rounded-xl px-2 text-sm font-medium text-gray-300">
           Cancelar
         </button>
-        <p className="min-w-0 truncate px-1 font-semibold">Escanear</p>
+        <p className="min-w-0 truncate px-1 font-semibold">{pages.length ? `Página ${pages.length + 1}` : "Escanear"}</p>
         <button type="button" onClick={onUseOriginal} className="min-h-11 shrink-0 whitespace-nowrap rounded-xl px-2 text-sm font-medium text-gray-300">
           Usar original
         </button>
       </div>
+
+      <input
+        ref={nextPhotoRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={onNextPhoto}
+      />
 
       <div ref={areaRef} className="flex min-h-0 flex-1 items-center justify-center px-4">
         {stage.kind === "loading" && <p className="text-gray-300">Buscando el documento…</p>}
@@ -205,18 +260,18 @@ export function DocumentScanner({
                 strokeWidth={handleR * 0.25}
               />
               {quad.map((p, i) => (
-                <circle
-                  key={i}
-                  cx={p.x}
-                  cy={p.y}
-                  r={handleR}
-                  fill="rgba(255,255,255,0.9)"
-                  stroke="#1f8a6b"
-                  strokeWidth={handleR * 0.25}
-                  aria-label={`Esquina ${CORNER_LABELS[i]}`}
-                  onPointerDown={(e) => onPointerDown(i, e)}
-                  className="cursor-grab"
-                />
+                <g key={i} onPointerDown={(e) => onPointerDown(i, e)} className="cursor-grab" aria-label={`Esquina ${CORNER_LABELS[i]}`}>
+                  {/* Zona de toque más grande que el círculo visible: el dedo no tiene que acertar justo. */}
+                  <circle cx={p.x} cy={p.y} r={handleR * 2.6} fill="transparent" />
+                  <circle
+                    cx={p.x}
+                    cy={p.y}
+                    r={handleR}
+                    fill="rgba(255,255,255,0.9)"
+                    stroke="#1f8a6b"
+                    strokeWidth={handleR * 0.25}
+                  />
+                </g>
               ))}
             </svg>
           </div>
@@ -236,8 +291,14 @@ export function DocumentScanner({
                 ? "Comprueba que las esquinas coinciden con la factura. Puedes moverlas con el dedo."
                 : "No he encontrado bien los bordes: arrastra las 4 esquinas hasta las de la factura."}
             </p>
-            <div className="flex gap-3">
-              <button type="button" onClick={scan} className={`${btn} bg-brand-500 text-white`}>
+            <div className="flex gap-2">
+              <button type="button" onClick={rotateSource} className={`${btn} flex-none bg-white/10 px-4 text-white`} aria-label="Girar la foto 90 grados">
+                ↻
+              </button>
+              <button type="button" onClick={onRetake} className={`${btn} flex-none whitespace-nowrap bg-white/10 px-3 text-sm text-white`}>
+                Repetir foto
+              </button>
+              <button type="button" onClick={scan} className={`${btn} min-w-0 bg-brand-500 px-2 text-white`}>
                 Escanear
               </button>
             </div>
@@ -266,19 +327,27 @@ export function DocumentScanner({
                 </button>
               ))}
             </div>
-            <div className="flex gap-3">
+            <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => {
                   setPreviewUrl(null);
                   setStage({ kind: "adjust" });
                 }}
-                className={`${btn} bg-white/10 text-white`}
+                className={`${btn} bg-white/10 px-2 text-sm text-white`}
               >
                 Ajustar esquinas
               </button>
-              <button type="button" onClick={finish} className={`${btn} bg-brand-500 text-white`}>
-                Usar (PDF)
+              <button type="button" onClick={rotateResult} className={`${btn} flex-none bg-white/10 px-4 text-white`} aria-label="Girar el resultado 90 grados">
+                ↻
+              </button>
+            </div>
+            <div className="flex gap-2">
+              <button type="button" onClick={addPage} className={`${btn} bg-white/10 px-2 text-sm text-white`}>
+                + Otra página
+              </button>
+              <button type="button" onClick={finish} className={`${btn} whitespace-nowrap bg-brand-500 px-2 text-white`}>
+                {pages.length ? `Usar ${pages.length + 1} págs.` : "Usar (PDF)"}
               </button>
             </div>
           </>
