@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { requireSupabaseEnv } from "@/lib/env";
-import { notifyUpload } from "@/app/actions";
+import { notifyUpload, syncInvoice } from "@/app/actions";
 import { formatBytes, formatDate, parseAmount, sanitizeFileName, TIME_ZONE } from "@/lib/format";
 import { sha256Hex } from "@/lib/hash";
 import { maybeCompressImage } from "@/lib/image";
@@ -125,10 +125,7 @@ export function UploadForm() {
       .then((guess) => {
         if (readId.current !== id) return;
         let found = false;
-        if (guess.date && !dateTouched.current) {
-          setDate(guess.date);
-          found = true;
-        }
+        // La fecha no se toma del documento: siempre es la de hoy (se puede cambiar a mano).
         if (guess.amount !== null && !amountTouched.current) {
           setAmount(guess.amount.toFixed(2).replace(".", ","));
           found = true;
@@ -282,6 +279,12 @@ export function UploadForm() {
       if (error) throw new Error("No se ha podido guardar la factura en la base de datos.");
       // Aviso por email a los demás usuarios (si falla, la factura ya está subida).
       if (inserted?.id) notifyUpload(inserted.id).catch(() => undefined);
+      // Copia en Dropbox y en la bandeja de Holded (si falla, se puede reintentar desde la lista).
+      if (inserted?.id) {
+        syncInvoice(inserted.id)
+          .then(() => router.refresh())
+          .catch(() => undefined);
+      }
 
       uploadedPath = null;
       reset();
