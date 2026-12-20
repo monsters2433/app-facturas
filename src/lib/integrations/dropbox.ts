@@ -105,9 +105,11 @@ export async function uploadToDropbox(opts: {
       headers: { Authorization: `Bearer ${token}`, ...(selectUser ? { "Dropbox-API-Select-User": selectUser } : {}) },
       cache: "no-store",
     });
-    const body = await acc.text().catch(() => "");
+    const json = (await acc.json().catch(() => ({}))) as { root_info?: unknown; error?: unknown };
     const teamFolder = process.env.DROPBOX_TEAM_FOLDER_ID?.trim() ?? "(sin definir)";
-    throw new Error(`DIAG status=${acc.status} selectUser=${selectUser ?? "-"} teamFolder=${teamFolder} body=${body.slice(0, 700)}`);
+    throw new Error(
+      `DIAG status=${acc.status} teamFolder=${teamFolder} root_info=${JSON.stringify(json.root_info ?? null)} error=${JSON.stringify(json.error ?? null)}`,
+    );
   }
   const pathRoot = process.env.DROPBOX_PATH_ROOT === "off" ? null : await getPathRootHeader(token, selectUser);
   const path = dropboxPathFor(
