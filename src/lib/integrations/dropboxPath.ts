@@ -34,3 +34,21 @@ export function dropboxPathFor(
     .join(" - ");
   return `${base}/${name}`;
 }
+
+/**
+ * Saca el id de miembro (dbmid:...) de la respuesta de /2/team/members/get_info.
+ * Admite la forma antigua (lista) y la v2 ({ members_info: [...] }).
+ */
+export function memberIdFromInfo(json: unknown): string | null {
+  const list = Array.isArray(json)
+    ? json
+    : (json as { members_info?: unknown[] } | null)?.members_info;
+  if (!Array.isArray(list)) return null;
+  for (const item of list as Array<Record<string, unknown>>) {
+    const profile =
+      (item?.profile as { team_member_id?: string } | undefined) ??
+      ((item?.member_info as { profile?: { team_member_id?: string } } | undefined)?.profile);
+    if (profile?.team_member_id) return profile.team_member_id;
+  }
+  return null;
+}

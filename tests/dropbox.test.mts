@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { asciiJson, cleanSegment, DEFAULT_DROPBOX_FOLDER, dropboxPathFor } from "../src/lib/integrations/dropboxPath.ts";
+import { asciiJson, cleanSegment, DEFAULT_DROPBOX_FOLDER, dropboxPathFor, memberIdFromInfo } from "../src/lib/integrations/dropboxPath.ts";
 
 test("dropboxPathFor: carpeta por defecto, nombre con fecha y concepto", () => {
   assert.equal(
@@ -23,4 +23,13 @@ test("asciiJson escapa acentos para el encabezado de Dropbox", () => {
   const out = asciiJson({ path: "/2026-12/Diseño" });
   assert.ok(/^[\x00-\x7f]*$/.test(out));
   assert.deepEqual(JSON.parse(out), { path: "/2026-12/Diseño" });
+});
+
+test("memberIdFromInfo lee el id de miembro en las dos formas de respuesta", () => {
+  assert.equal(memberIdFromInfo([{ ".tag": "member_info", profile: { team_member_id: "dbmid:AAA" } }]), "dbmid:AAA");
+  assert.equal(
+    memberIdFromInfo({ members_info: [{ ".tag": "member_info", member_info: { profile: { team_member_id: "dbmid:BBB" } } }] }),
+    "dbmid:BBB",
+  );
+  assert.equal(memberIdFromInfo([{ ".tag": "id_not_found" }]), null);
 });

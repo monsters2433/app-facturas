@@ -1,10 +1,12 @@
 import "server-only";
-import { asciiJson, dropboxPathFor } from "./dropboxPath";
+import { asciiJson, dropboxPathFor, memberIdFromInfo } from "./dropboxPath";
 
 /**
  * Copia de cada factura en Dropbox.
  * Variables en Vercel: DROPBOX_APP_KEY, DROPBOX_APP_SECRET, DROPBOX_REFRESH_TOKEN.
  * Opcional: DROPBOX_FOLDER (carpeta destino). Requiere una app con acceso "Full Dropbox".
+ * Con un token de equipo (Dropbox Business) hay que indicar a qué miembro se sube:
+ * DROPBOX_MEMBER_ID (dbmid:...) o DROPBOX_MEMBER_EMAIL (se busca el id; permiso members.read).
  * Si faltan, no se copia nada y la subida funciona igual.
  */
 export function dropboxConfigured(): boolean {
@@ -32,14 +34,44 @@ async function getAccessToken(): Promise<string> {
   return json.access_token;
 }
 
+let cachedMember: { key: string; id: string } | null = null;
+
+/**
+ * Con un token de equipo, Dropbox exige la cabecera Dropbox-API-Select-User.
+ * Devuelve el id del miembro, o null si no hay nada configurado (token de usuario normal).
+ */
+async function getSelectUser(token: string): Promise<string | null> {
+  const id = process.env.DROPBOX_MEMBER_ID?.trim();
+  if (id) return id;
+  const email = process.env.DROPBOX_MEMBER_EMAIL?.trim();
+  if (!email) return null;
+  if (cachedMember?.key === email) return cachedMember.id;
+  const res = await fetch("https://api.dropboxapi.com/2/team/members/get_info", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ members: [{ ".tag": "email", email }] }),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(
+      `Dropbox no ha podido buscar al miembro ${email} (${res.status}). Revisa el permiso members.read de la app o usa DROPBOX_MEMBER_ID. ${text.slice(0, 160)}`.trim(),
+    );
+  }
+  const memberId = memberIdFromInfo(await res.json());
+  if (!memberId) throw new Error(`Dropbox no encuentra ningún miembro con el correo ${email}.`);
+  cachedMember = { key: email, id: memberId };
+  return memberId;
+}
+
 /**
  * Las cuentas de empresa tienen un espacio personal (p. ej. "Alejo Lozal") y la raíz del equipo
  * donde están las carpetas compartidas. Sin esta cabecera, las rutas se resuelven en el espacio personal.
  */
-async function getPathRootHeader(token: string): Promise<string | null> {
+async function getPathRootHeader(token: string, selectUser: string | null): Promise<string | null> {
   const res = await fetch("https://api.dropboxapi.com/2/users/get_current_account", {
     method: "POST",
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${token}`, ...(selectUser ? { "Dropbox-API-Select-User": selectUser } : {}) },
     cache: "no-store",
   });
   if (!res.ok) return null;
@@ -60,7 +92,8 @@ export async function uploadToDropbox(opts: {
   concept: string | null;
 }): Promise<string> {
   const token = await getAccessToken();
-  const pathRoot = process.env.DROPBOX_PATH_ROOT === "off" ? null : await getPathRootHeader(token);
+  const selectUser = await getSelectUser(token);
+  const pathRoot = process.env.DROPBOX_PATH_ROOT === "off" ? null : await getPathRootHeader(token, selectUser);
   const path = dropboxPathFor(
     opts.invoiceDate,
     opts.fileName,
@@ -73,6 +106,7 @@ export async function uploadToDropbox(opts: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/octet-stream",
       "Dropbox-API-Arg": asciiJson({ path, mode: "add", autorename: true, mute: false }),
+      ...(selectUser ? { "Dropbox-API-Select-User": selectUser } : {}),
       ...(pathRoot ? { "Dropbox-API-Path-Root": pathRoot } : {}),
     },
     body: opts.data,
