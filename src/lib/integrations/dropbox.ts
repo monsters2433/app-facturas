@@ -1,5 +1,5 @@
 import "server-only";
-import { asciiJson, dropboxPathFor, memberIdFromInfo, pathRootHeaderFor, pathRootNamespaceFor } from "./dropboxPath";
+import { asciiJson, dropboxPathFor, memberIdFromInfo, pathRootHeaderFor } from "./dropboxPath";
 
 /**
  * Copia de cada factura en Dropbox.
@@ -7,8 +7,7 @@ import { asciiJson, dropboxPathFor, memberIdFromInfo, pathRootHeaderFor, pathRoo
  * Opcional: DROPBOX_FOLDER (carpeta destino). Requiere una app con acceso "Full Dropbox".
  * Con un token de equipo (Dropbox Business) hay que indicar a qué miembro se sube:
  * DROPBOX_MEMBER_ID (dbmid:...) o DROPBOX_MEMBER_EMAIL (se busca el id; permiso members.read).
- * Para guardar dentro de una carpeta de equipo: DROPBOX_TEAM_FOLDER_ID (id numérico) y DROPBOX_FOLDER
- * relativo a esa carpeta (p. ej. 2_Facturas/Recibidas/ALEIX_FACTURAS).
+
  * Si faltan, no se copia nada y la subida funciona igual.
  */
 export function dropboxConfigured(): boolean {
@@ -72,9 +71,6 @@ async function getSelectUser(token: string): Promise<string | null> {
  * donde están las carpetas compartidas. Sin esta cabecera, las rutas se resuelven en el espacio personal.
  */
 async function getPathRootHeader(token: string, selectUser: string | null): Promise<string | null> {
-  // Carpeta de equipo fija (DROPBOX_TEAM_FOLDER_ID): las rutas empiezan dentro de esa carpeta.
-  const teamFolder = process.env.DROPBOX_TEAM_FOLDER_ID?.trim();
-  if (teamFolder) return pathRootNamespaceFor(teamFolder);
   const res = await fetch("https://api.dropboxapi.com/2/users/get_current_account", {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, ...(selectUser ? { "Dropbox-API-Select-User": selectUser } : {}) },
@@ -98,19 +94,6 @@ export async function uploadToDropbox(opts: {
 }): Promise<string> {
   const token = await getAccessToken();
   const selectUser = await getSelectUser(token);
-  if (process.env.DROPBOX_DEBUG === "1") {
-    // Diagnóstico temporal: no sube nada, muestra qué cuenta y qué raíz devuelve Dropbox.
-    const acc = await fetch("https://api.dropboxapi.com/2/users/get_current_account", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, ...(selectUser ? { "Dropbox-API-Select-User": selectUser } : {}) },
-      cache: "no-store",
-    });
-    const json = (await acc.json().catch(() => ({}))) as { root_info?: unknown; error?: unknown };
-    const teamFolder = process.env.DROPBOX_TEAM_FOLDER_ID?.trim() ?? "(sin definir)";
-    throw new Error(
-      `DIAG status=${acc.status} teamFolder=${teamFolder} root_info=${JSON.stringify(json.root_info ?? null)} error=${JSON.stringify(json.error ?? null)}`,
-    );
-  }
   const pathRoot = process.env.DROPBOX_PATH_ROOT === "off" ? null : await getPathRootHeader(token, selectUser);
   const path = dropboxPathFor(
     opts.invoiceDate,
