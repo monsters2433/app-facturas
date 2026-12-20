@@ -98,6 +98,17 @@ export async function uploadToDropbox(opts: {
 }): Promise<string> {
   const token = await getAccessToken();
   const selectUser = await getSelectUser(token);
+  if (process.env.DROPBOX_DEBUG === "1") {
+    // Diagnóstico temporal: no sube nada, muestra qué cuenta y qué raíz devuelve Dropbox.
+    const acc = await fetch("https://api.dropboxapi.com/2/users/get_current_account", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, ...(selectUser ? { "Dropbox-API-Select-User": selectUser } : {}) },
+      cache: "no-store",
+    });
+    const body = await acc.text().catch(() => "");
+    const teamFolder = process.env.DROPBOX_TEAM_FOLDER_ID?.trim() ?? "(sin definir)";
+    throw new Error(`DIAG status=${acc.status} selectUser=${selectUser ?? "-"} teamFolder=${teamFolder} body=${body.slice(0, 700)}`);
+  }
   const pathRoot = process.env.DROPBOX_PATH_ROOT === "off" ? null : await getPathRootHeader(token, selectUser);
   const path = dropboxPathFor(
     opts.invoiceDate,
