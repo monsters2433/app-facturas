@@ -52,3 +52,12 @@ export function memberIdFromInfo(json: unknown): string | null {
   }
   return null;
 }
+
+/**
+ * Cabecera Dropbox-API-Path-Root con el id de la raíz del equipo. Se envía siempre que haya raíz,
+ * también si coincide con el espacio personal: así la ruta nunca cae en el espacio personal por omisión.
+ */
+export function pathRootHeaderFor(rootNamespaceId: string | null | undefined): string | null {
+  if (!rootNamespaceId) return null;
+  return asciiJson({ ".tag": "root", root: rootNamespaceId });
+}

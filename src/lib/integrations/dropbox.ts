@@ -1,5 +1,5 @@
 import "server-only";
-import { asciiJson, dropboxPathFor, memberIdFromInfo } from "./dropboxPath";
+import { asciiJson, dropboxPathFor, memberIdFromInfo, pathRootHeaderFor } from "./dropboxPath";
 
 /**
  * Copia de cada factura en Dropbox.
@@ -75,14 +75,13 @@ async function getPathRootHeader(token: string, selectUser: string | null): Prom
     headers: { Authorization: `Bearer ${token}`, ...(selectUser ? { "Dropbox-API-Select-User": selectUser } : {}) },
     cache: "no-store",
   });
-  if (!res.ok) return null;
-  const json = (await res.json()) as {
-    root_info?: { root_namespace_id?: string; home_namespace_id?: string };
-  };
-  const root = json.root_info?.root_namespace_id;
-  const home = json.root_info?.home_namespace_id;
-  if (!root || root === home) return null;
-  return asciiJson({ ".tag": "root", root });
+  if (!res.ok) {
+    // Sin la raíz no sabemos dónde está el espacio del equipo: mejor fallar que guardar en el espacio personal.
+    const text = await res.text().catch(() => "");
+    throw new Error(`Dropbox no ha devuelto la raíz del equipo (${res.status}). ${text.slice(0, 160)}`.trim());
+  }
+  const json = (await res.json()) as { root_info?: { root_namespace_id?: string } };
+  return pathRootHeaderFor(json.root_info?.root_namespace_id);
 }
 
 /** Sube el archivo y devuelve la ruta final (Dropbox renombra si ya existe). */

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { asciiJson, cleanSegment, DEFAULT_DROPBOX_FOLDER, dropboxPathFor, memberIdFromInfo } from "../src/lib/integrations/dropboxPath.ts";
+import { asciiJson, cleanSegment, DEFAULT_DROPBOX_FOLDER, dropboxPathFor, memberIdFromInfo, pathRootHeaderFor } from "../src/lib/integrations/dropboxPath.ts";
 
 test("dropboxPathFor: carpeta por defecto, nombre con fecha y concepto", () => {
   assert.equal(
@@ -32,4 +32,10 @@ test("memberIdFromInfo lee el id de miembro en las dos formas de respuesta", () 
     "dbmid:BBB",
   );
   assert.equal(memberIdFromInfo([{ ".tag": "id_not_found" }]), null);
+});
+
+test("pathRootHeaderFor envía la raíz del equipo, también si coincide con el espacio personal", () => {
+  assert.equal(pathRootHeaderFor("123"), '{".tag":"root","root":"123"}');
+  assert.equal(pathRootHeaderFor(undefined), null);
+  assert.equal(pathRootHeaderFor(""), null);
 });
