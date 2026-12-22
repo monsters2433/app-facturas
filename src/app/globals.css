@@ -54,3 +54,10 @@ dialog {
 dialog::backdrop {
   background: rgb(0 0 0 / 0.45);
 }
+
+/* Aviso de subida: lo de detrás se ve borroso. */
+dialog.upload-overlay::backdrop {
+  background: rgb(20 26 46 / 0.35);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}

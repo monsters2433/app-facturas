@@ -1,12 +1,8 @@
 import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { logout } from "@/app/actions";
+import { SectionTabs } from "./SectionTabs";
 import type { Role } from "@/lib/types";
-
-const tab = (active: boolean) =>
-  `-mb-px flex min-h-11 items-center border-b-2 font-semibold ${
-    active ? "border-accent text-brand-700" : "border-transparent text-gray-600"
-  }`;
 
 export function AppHeader({
   email,
@@ -38,16 +34,7 @@ export function AppHeader({
           </form>
         </div>
       </div>
-      {role && (
-        <nav className="mx-auto flex max-w-2xl gap-6 px-4">
-          <Link href="/subir" className={tab(current === "subir")} aria-current={current === "subir" ? "page" : undefined}>
-            Subir
-          </Link>
-          <Link href="/facturas" className={tab(current === "facturas")} aria-current={current === "facturas" ? "page" : undefined}>
-            Por meses
-          </Link>
-        </nav>
-      )}
+      {role && <SectionTabs current={current} />}
     </header>
   );
 }

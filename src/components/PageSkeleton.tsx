@@ -1,3 +1,5 @@
+import { SectionTabs } from "./SectionTabs";
+
 /**
  * Esqueleto que se ve al instante mientras el servidor prepara la página
  * (al cambiar de mes, de estado o de pantalla), en vez de quedarse la anterior congelada.
@@ -14,7 +16,7 @@ export function PageSkeleton({ withUpload = false }: { withUpload?: boolean }) {
             <span className="text-lg">Facturas</span>
           </div>
         </div>
-        <div className="h-11" />
+        <SectionTabs current={withUpload ? "subir" : "facturas"} />
       </header>
       <main className="mx-auto max-w-2xl animate-pulse space-y-4 px-4 py-6">
         {withUpload && <div className="h-56 rounded-lg bg-gray-100" />}

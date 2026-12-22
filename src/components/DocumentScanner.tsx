@@ -13,6 +13,7 @@ import {
   type ScanMode,
 } from "@/lib/scan";
 import { Plus, RotateCw } from "lucide-react";
+import { SlidingTabs } from "./SlidingTabs";
 
 type Stage =
   | { kind: "loading" }
@@ -310,23 +311,22 @@ export function DocumentScanner({
 
         {stage.kind === "preview" && (
           <>
-            <div className="flex justify-center gap-2" role="group" aria-label="Modo de color">
-              {(["bn", "color"] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={mode === m}
-                  onClick={() => {
-                    setMode(m);
-                    render(m);
-                  }}
-                  className={`rounded-full px-4 py-2 text-sm font-semibold ${
-                    mode === m ? "bg-white text-gray-900" : "bg-white/10 text-white"
-                  }`}
-                >
-                  {m === "bn" ? "Blanco y negro" : "Color"}
-                </button>
-              ))}
+            <div className="flex justify-center">
+              <SlidingTabs
+                id="color"
+                label="Modo de color"
+                variant="dark"
+                className="grid grid-cols-[3fr_2fr] rounded-full bg-white/10 p-1"
+                active={mode}
+                items={[
+                  { key: "bn", label: "Blanco y negro" },
+                  { key: "color", label: "Color" },
+                ]}
+                onSelect={(key) => {
+                  setMode(key as ScanMode);
+                  render(key as ScanMode);
+                }}
+              />
             </div>
             <div className="flex gap-2">
               <button

@@ -1,11 +1,11 @@
 import { createClient } from "@/lib/supabase/server";
 import { formatAmount, formatDate, formatMonthLabel, monthRange } from "@/lib/format";
-import Link from "next/link";
 import { Download, FileSpreadsheet, FileText, Image as ImageIcon } from "lucide-react";
 import { INVOICE_STATUSES, STATUS_LABELS, type Invoice, type InvoiceStatus } from "@/lib/types";
 import { MonthPicker } from "./MonthPicker";
 import { DeleteButton } from "./DeleteButton";
 import { EditInvoice } from "./EditInvoice";
+import { SlidingTabs } from "./SlidingTabs";
 import { StatusSelect } from "./StatusSelect";
 import { SyncBadges } from "./SyncBadges";
 import { dropboxConfigured } from "@/lib/integrations/dropbox";
@@ -58,10 +58,6 @@ export function InvoicesSection({
 }) {
   const { invoices, error } = data;
   const statusQuery = status ? `&estado=${status}` : "";
-  const chip = (active: boolean) =>
-    `flex min-h-11 items-center justify-center rounded-md px-1 text-center text-sm font-semibold ${
-      active ? "bg-white text-ink ring-1 ring-gray-300" : "text-gray-600"
-    }`;
   const total = invoices.reduce((acc, i) => acc + (i.amount === null ? 0 : Number(i.amount) || 0), 0);
   const hasAmounts = invoices.some((i) => i.amount !== null);
 
@@ -71,16 +67,21 @@ export function InvoicesSection({
 
       <MonthPicker month={month} basePath={basePath} extraQuery={statusQuery} />
 
-      <nav aria-label="Filtrar por estado" className="grid grid-cols-[2fr_3fr_3fr_4fr] rounded-lg bg-gray-200/60 p-1">
-        <Link href={`${basePath}?mes=${month}`} scroll={false} className={chip(!status)}>
-          Todas
-        </Link>
-        {INVOICE_STATUSES.map((s) => (
-          <Link key={s} href={`${basePath}?mes=${month}&estado=${s}`} scroll={false} className={chip(status === s)}>
-            {STATUS_LABELS[s]}
-          </Link>
-        ))}
-      </nav>
+      <SlidingTabs
+        id={`estado-${basePath}`}
+        label="Filtrar por estado"
+        variant="segmented"
+        className="grid grid-cols-[2fr_3fr_3fr_4fr] rounded-lg bg-gray-200/60 p-1"
+        active={status ?? "todas"}
+        items={[
+          { key: "todas", label: "Todas", href: `${basePath}?mes=${month}` },
+          ...INVOICE_STATUSES.map((s) => ({
+            key: s,
+            label: STATUS_LABELS[s],
+            href: `${basePath}?mes=${month}&estado=${s}`,
+          })),
+        ]}
+      />
 
       {error ? (
         <p className="rounded-lg bg-red-50 p-4 text-red-700">

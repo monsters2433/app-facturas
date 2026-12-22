@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, CircleCheck, Paperclip } from "lucide-react";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { UploadOverlay } from "./UploadOverlay";
 import { createClient } from "@/lib/supabase/client";
 import { requireSupabaseEnv } from "@/lib/env";
 import { notifyUpload, syncInvoice } from "@/app/actions";
@@ -268,6 +269,7 @@ export function UploadForm() {
       const path = `${yyyy}/${mm}/${crypto.randomUUID()}-${sanitizeFileName(toUpload.name)}`;
       const mime = guessMime(toUpload);
 
+      const startedAt = Date.now();
       setStatus({ kind: "working", label: "Subiendo…", progress: 0 });
       await uploadWithProgress(path, toUpload, mime, session.access_token, (pct) =>
         setStatus({ kind: "working", label: "Subiendo…", progress: pct }),
@@ -296,6 +298,8 @@ export function UploadForm() {
       }
 
       uploadedPath = null;
+      // Que el aviso no sea un parpadeo cuando la subida es muy rápida.
+      await new Promise((done) => setTimeout(done, Math.max(0, 900 - (Date.now() - startedAt))));
       reset();
       formRef.current?.reset();
       setStatus({ kind: "success", message: "Factura subida correctamente." });
@@ -333,6 +337,9 @@ export function UploadForm() {
           }}
           onCancel={() => setScanning(null)}
         />
+      )}
+      {status.kind === "working" && !duplicate && (
+        <UploadOverlay step={status.label} progress={status.progress} />
       )}
       {duplicate && (
         <ConfirmDialog
@@ -471,20 +478,6 @@ export function UploadForm() {
           </p>
         )}
 
-        {status.kind === "working" && (
-          <div className="space-y-1.5" aria-live="polite">
-            <div className="flex justify-between text-sm text-gray-600">
-              <span>{status.label}</span>
-              {status.progress !== null && <span>{status.progress}%</span>}
-            </div>
-            <div className="h-2.5 overflow-hidden rounded-full bg-gray-100">
-              <div
-                className={`h-full rounded-full bg-brand-500 transition-all ${status.progress === null ? "w-1/3 animate-pulse" : ""}`}
-                style={status.progress !== null ? { width: `${status.progress}%` } : undefined}
-              />
-            </div>
-          </div>
-        )}
         {status.kind === "success" && (
           <p role="status" className="rounded-lg bg-brand-50 p-3 text-sm font-medium text-brand-700">
             <CircleCheck size={18} aria-hidden className="mr-1.5 inline align-text-bottom" />
