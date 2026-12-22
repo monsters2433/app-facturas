@@ -256,8 +256,8 @@ export function DocumentScanner({
             >
               <polygon
                 points={quad.map((p) => `${p.x},${p.y}`).join(" ")}
-                fill="rgba(31,138,107,0.25)"
-                stroke="#34d399"
+                fill="rgba(255,176,32,0.22)"
+                stroke="#ffb020"
                 strokeWidth={handleR * 0.25}
               />
               {quad.map((p, i) => (
@@ -269,7 +269,7 @@ export function DocumentScanner({
                     cy={p.y}
                     r={handleR}
                     fill="rgba(255,255,255,0.9)"
-                    stroke="#1f8a6b"
+                    stroke="#23398a"
                     strokeWidth={handleR * 0.25}
                   />
                 </g>

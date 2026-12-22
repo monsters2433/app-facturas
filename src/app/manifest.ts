@@ -11,8 +11,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#f5f7f6",
-    theme_color: "#187257",
+    background_color: "#f6f7fa",
+    theme_color: "#1e2f6e",
     // Mejora 7 (Android): aparece "Facturas" en el menú Compartir para enviar un PDF o una foto.
     share_target: {
       action: "/compartir",

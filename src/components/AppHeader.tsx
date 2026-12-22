@@ -5,7 +5,7 @@ import type { Role } from "@/lib/types";
 
 const tab = (active: boolean) =>
   `-mb-px flex min-h-11 items-center border-b-2 font-semibold ${
-    active ? "border-brand-600 text-brand-700" : "border-transparent text-gray-600"
+    active ? "border-accent text-brand-700" : "border-transparent text-gray-600"
   }`;
 
 export function AppHeader({
