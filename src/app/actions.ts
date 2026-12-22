@@ -10,6 +10,7 @@ import { formatAmount, formatDate, isValidIsoDate, parseAmount } from "@/lib/for
 import { BUCKET, isInvoiceStatus } from "@/lib/types";
 import { dropboxConfigured, uploadToDropbox } from "@/lib/integrations/dropbox";
 import { holdedConfigured, uploadToHolded } from "@/lib/integrations/holded";
+import { buildSyncEmail, syncEmailRecipients, type SyncPart } from "@/lib/syncEmail";
 
 export type LoginState = { error: string | null; email?: string };
 
@@ -203,7 +204,7 @@ export async function syncInvoice(id: string): Promise<SyncResult> {
   const supabase = await createClient();
   const { data: inv } = await supabase
     .from("invoices")
-    .select("id, file_path, file_name, mime_type, invoice_date, concept, dropbox_path, holded_id")
+    .select("id, file_path, file_name, mime_type, invoice_date, concept, amount, uploaded_by, dropbox_path, holded_id")
     .eq("id", id)
     .maybeSingle();
   if (!inv) return { ...result, errors: ["La factura no existe."] };
@@ -257,7 +258,54 @@ export async function syncInvoice(id: string): Promise<SyncResult> {
   }
 
   await supabase.rpc("registrar_sync", update);
+
+  // Aviso por email de cómo ha ido (si falla el correo, la copia ya está hecha).
+  const part = (want: boolean, need: boolean, state: SyncState, detail: string | null): SyncPart => ({
+    state: !want ? "off" : !need ? "ya" : state === "ok" ? "ok" : "error",
+    detail,
+  });
+  await sendSyncEmail({
+    concept: inv.concept || inv.file_name,
+    invoiceDate: inv.invoice_date,
+    amount: inv.amount,
+    fileName: inv.file_name,
+    uploader: session.userId === inv.uploaded_by ? (session.email ?? null) : null,
+    holded: part(wantHolded, needHolded, result.holded, update.p_holded_error),
+    dropbox: part(wantDropbox, needDropbox, result.dropbox, update.p_dropbox_path ?? update.p_dropbox_error),
+  }).catch(() => undefined);
+
   revalidatePath("/subir");
   revalidatePath("/facturas");
   return result;
+}
+
+async function sendSyncEmail(opts: {
+  concept: string;
+  invoiceDate: string;
+  amount: number | string | null;
+  fileName: string;
+  uploader: string | null;
+  holded: SyncPart;
+  dropbox: SyncPart;
+}): Promise<void> {
+  if (!emailConfigured()) return;
+  const to = syncEmailRecipients(process.env.AVISO_EMAIL);
+  if (to.length === 0) return;
+
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? "https";
+  const link = host ? `${proto}://${host}/facturas?mes=${opts.invoiceDate.slice(0, 7)}` : null;
+
+  const mail = buildSyncEmail({
+    concept: opts.concept,
+    date: formatDate(opts.invoiceDate),
+    amount: formatAmount(opts.amount) || null,
+    fileName: opts.fileName,
+    uploader: opts.uploader,
+    holded: opts.holded,
+    dropbox: opts.dropbox,
+    link,
+  });
+  await sendMail(to, mail.subject, mail.text, mail.html);
 }
