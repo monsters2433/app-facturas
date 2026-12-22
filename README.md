@@ -57,6 +57,7 @@ Esto crea:
 > **Mejoras de diciembre de 2026:** después de `schema.sql`, ejecuta también
 > `supabase/migrations/20261205_mejoras.sql` (editar facturas, estado, duplicados,
 > avisos de seguridad y ruta de subida). Es idempotente.
+> Después ejecuta `20261206_integraciones.sql` y `20261222_endurecimiento.sql`, en ese orden.
 >
 > **Vercel:** las variables `NEXT_PUBLIC_SUPABASE_*` deben estar activas en
 > **Production y Preview**, y tras cambiarlas hay que volver a desplegar

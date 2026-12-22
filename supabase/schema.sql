@@ -126,14 +126,25 @@ create policy "invoices: borrar solo admin"
   to authenticated
   using ((select public.is_admin()));
 
-grant select, insert, delete on public.invoices to authenticated;
+grant select, delete on public.invoices to authenticated;
+-- Al subir solo se pueden rellenar estas columnas (igual que 20261222_endurecimiento.sql).
+revoke insert on public.invoices from authenticated;
+grant insert (file_path, file_name, mime_type, size_bytes, invoice_date, concept, amount)
+  on public.invoices to authenticated;
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'invoices' and column_name = 'file_hash') then
+    grant insert (file_hash) on public.invoices to authenticated;
+  end if;
+end $$;
 grant select on public.profiles to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 5. Storage: bucket privado "facturas" (máx. 20 MB, solo PDF e imágenes)
 -- ---------------------------------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('facturas', 'facturas', false, 20971520, array['application/pdf', 'image/*'])
+values ('facturas', 'facturas', false, 20971520, array['application/pdf','image/jpeg','image/png','image/webp','image/gif','image/heic','image/heif'])
 on conflict (id) do update
   set public             = false,
       file_size_limit    = excluded.file_size_limit,

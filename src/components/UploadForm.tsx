@@ -34,9 +34,10 @@ function todayInSpain(): string {
 }
 
 function isAllowed(file: File): boolean {
-  if (file.type === "application/pdf" || file.type.startsWith("image/")) return true;
+  // La misma lista que admite el almacenamiento (ver la migración 20261222).
+  if (file.type) return /^(application\/pdf|image\/(jpeg|png|webp|gif|heic|heif))$/.test(file.type);
   // Algunos móviles no informan del tipo: miramos la extensión.
-  return /\.(pdf|jpe?g|png|heic|heif|webp)$/i.test(file.name);
+  return /\.(pdf|jpe?g|png|gif|heic|heif|webp)$/i.test(file.name);
 }
 
 function guessMime(file: File): string {
@@ -162,7 +163,7 @@ export function UploadForm() {
       const name = decodeURIComponent(res.headers.get("x-file-name") ?? "factura");
       const f = new File([blob], name, { type: blob.type });
       if (!isAllowed(f)) {
-        setStatus({ kind: "error", message: "Solo se admiten PDF o imágenes." });
+        setStatus({ kind: "error", message: "Solo se admiten PDF y fotos (JPG, PNG, WEBP, GIF o HEIC)." });
         return;
       }
       chooseFile(f);
@@ -183,7 +184,7 @@ export function UploadForm() {
     e.target.value = ""; // permite volver a elegir el mismo archivo
     if (!f) return;
     if (!isAllowed(f)) {
-      setStatus({ kind: "error", message: "Solo se admiten PDF o imágenes." });
+      setStatus({ kind: "error", message: "Solo se admiten PDF y fotos (JPG, PNG, WEBP, GIF o HEIC)." });
       return;
     }
     chooseFile(f);
@@ -358,7 +359,7 @@ export function UploadForm() {
         <input
           ref={pickerRef}
           type="file"
-          accept="application/pdf,image/*"
+          accept="application/pdf,image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif"
           className="hidden"
           onChange={onFileChosen}
         />
