@@ -12,6 +12,7 @@ import {
   type Quad,
   type ScanMode,
 } from "@/lib/scan";
+import { Plus, RotateCw } from "lucide-react";
 
 type Stage =
   | { kind: "loading" }
@@ -208,7 +209,7 @@ export function DocumentScanner({
   }
 
   const handleR = Math.max(size.w, size.h) * 0.035;
-  const btn = "min-h-12 flex-1 rounded-2xl px-4 text-base font-semibold active:scale-[0.98] disabled:opacity-50";
+  const btn = "min-h-12 flex-1 rounded-lg px-4 text-base font-semibold active:scale-[0.98] disabled:opacity-50";
 
   return (
     <div
@@ -289,16 +290,16 @@ export function DocumentScanner({
             <p className="text-center text-sm text-gray-300">
               {detected
                 ? "Comprueba que las esquinas coinciden con la factura. Puedes moverlas con el dedo."
-                : "No he encontrado bien los bordes: arrastra las 4 esquinas hasta las de la factura."}
+                : "No se ven bien los bordes: arrastra las 4 esquinas hasta las de la factura."}
             </p>
             <div className="flex gap-2">
               <button type="button" onClick={rotateSource} className={`${btn} flex-none bg-white/10 px-4 text-white`} aria-label="Girar la foto 90 grados">
-                ↻
+                <RotateCw size={20} aria-hidden className="mx-auto" />
               </button>
               <button type="button" onClick={onRetake} className={`${btn} flex-none whitespace-nowrap bg-white/10 px-3 text-sm text-white`}>
                 Repetir foto
               </button>
-              <button type="button" onClick={scan} className={`${btn} min-w-0 bg-brand-500 px-2 text-white`}>
+              <button type="button" onClick={scan} className={`${btn} min-w-0 bg-brand-600 px-2 text-white`}>
                 Escanear
               </button>
             </div>
@@ -339,14 +340,14 @@ export function DocumentScanner({
                 Ajustar esquinas
               </button>
               <button type="button" onClick={rotateResult} className={`${btn} flex-none bg-white/10 px-4 text-white`} aria-label="Girar el resultado 90 grados">
-                ↻
+                <RotateCw size={20} aria-hidden className="mx-auto" />
               </button>
             </div>
             <div className="flex gap-2">
               <button type="button" onClick={addPage} className={`${btn} bg-white/10 px-2 text-sm text-white`}>
-                + Otra página
+                <Plus size={18} aria-hidden className="mr-1 inline align-text-bottom" />Otra página
               </button>
-              <button type="button" onClick={finish} className={`${btn} whitespace-nowrap bg-brand-500 px-2 text-white`}>
+              <button type="button" onClick={finish} className={`${btn} whitespace-nowrap bg-brand-600 px-2 text-white`}>
                 {pages.length ? `Usar ${pages.length + 1} págs.` : "Usar (PDF)"}
               </button>
             </div>

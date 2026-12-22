@@ -13,6 +13,7 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 
+alter table public.profiles add column if not exists email text;
 alter table public.profiles enable row level security;
 
 -- ---------------------------------------------------------------------
@@ -59,9 +60,9 @@ security definer
 set search_path = ''
 as $$
 begin
-  insert into public.profiles (id, role)
-  values (new.id, 'cliente')
-  on conflict (id) do nothing;
+  insert into public.profiles (id, role, email)
+  values (new.id, 'cliente', new.email)
+  on conflict (id) do update set email = excluded.email;
   return new;
 end;
 $$;
@@ -70,6 +71,8 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
 
 -- Usuarios que ya existían antes de ejecutar este script
 insert into public.profiles (id, role)
@@ -115,7 +118,7 @@ drop policy if exists "invoices: insertar con perfil" on public.invoices;
 create policy "invoices: insertar con perfil"
   on public.invoices for insert
   to authenticated
-  with check ((select public.has_profile()));
+  with check ((select public.has_profile()) and uploaded_by = (select auth.uid()));
 
 drop policy if exists "invoices: borrar solo admin" on public.invoices;
 create policy "invoices: borrar solo admin"
@@ -147,7 +150,11 @@ drop policy if exists "facturas: subir con perfil" on storage.objects;
 create policy "facturas: subir con perfil"
   on storage.objects for insert
   to authenticated
-  with check (bucket_id = 'facturas' and (select public.has_profile()));
+  with check (
+    bucket_id = 'facturas'
+    and (select public.has_profile())
+    and name ~ '^[0-9]{4}/(0[1-9]|1[0-2])/[0-9a-f-]{36}-[A-Za-z0-9._-]+$'
+  );
 
 drop policy if exists "facturas: borrar solo admin" on storage.objects;
 create policy "facturas: borrar solo admin"

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Check, CircleAlert, Clock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { syncInvoice } from "@/app/actions";
 
@@ -14,21 +15,6 @@ type Props = {
   holdedOn: boolean;
 };
 
-function Badge({ label, state, title }: { label: string; state: "ok" | "error" | "pending"; title?: string }) {
-  const style =
-    state === "ok"
-      ? "bg-green-50 text-green-700"
-      : state === "error"
-        ? "bg-red-50 text-red-700"
-        : "bg-gray-100 text-gray-500";
-  const mark = state === "ok" ? "✓" : state === "error" ? "✕" : "…";
-  return (
-    <span title={title} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${style}`}>
-      {mark} {label}
-    </span>
-  );
-}
-
 /** Muestra si la factura llegó a Dropbox y a Holded, con un botón para reintentar lo que falte. */
 export function SyncBadges(p: Props) {
   const [pending, startTransition] = useTransition();
@@ -36,32 +22,45 @@ export function SyncBadges(p: Props) {
   const router = useRouter();
   if (!p.dropboxOn && !p.holdedOn) return null;
 
-  const dbx = p.dropboxPath ? "ok" : p.dropboxError ? "error" : "pending";
-  const hld = p.holdedId ? "ok" : p.holdedError ? "error" : "pending";
-  const missing = (p.dropboxOn && dbx !== "ok") || (p.holdedOn && hld !== "ok");
+  const targets = [
+    p.dropboxOn && { name: "Dropbox", ok: Boolean(p.dropboxPath), error: p.dropboxError },
+    p.holdedOn && { name: "Holded", ok: Boolean(p.holdedId), error: p.holdedError },
+  ].filter((t) => !!t);
+  const sent = targets.filter((t) => t.ok).map((t) => t.name);
+  const missing = targets.filter((t) => !t.ok);
+  const failed = missing.some((t) => t.error);
 
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-      {p.dropboxOn && <Badge label="Dropbox" state={dbx} title={p.dropboxError ?? p.dropboxPath ?? undefined} />}
-      {p.holdedOn && <Badge label="Holded" state={hld} title={p.holdedError ?? undefined} />}
-      {missing && (
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => {
-            setError(null);
-            startTransition(async () => {
-              const res = await syncInvoice(p.id);
-              if (res.errors.length) setError(res.errors.join(" · "));
-              router.refresh();
-            });
-          }}
-          className="rounded-full px-2 py-0.5 text-xs font-semibold text-brand-700 underline active:bg-brand-50 disabled:opacity-50"
-        >
-          {pending ? "Enviando…" : "Reintentar"}
-        </button>
+    <div className="mt-1 text-sm">
+      {sent.length > 0 && (
+        <p className="flex items-center gap-1 text-gray-500">
+          <Check size={14} aria-hidden /> Enviada a {sent.join(" y ")}
+        </p>
       )}
-      {error && <p className="w-full text-xs text-red-600">{error}</p>}
+      {missing.length > 0 && (
+        <p className={`flex flex-wrap items-center gap-x-2 ${failed ? "text-red-700" : "text-gray-500"}`}>
+          <span className="flex items-center gap-1">
+            {failed ? <CircleAlert size={14} aria-hidden /> : <Clock size={14} aria-hidden />}
+            {failed ? "No enviada a" : "Pendiente de enviar a"} {missing.map((t) => t.name).join(" y ")}
+          </span>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => {
+              setError(null);
+              startTransition(async () => {
+                const res = await syncInvoice(p.id);
+                if (res.errors.length) setError(res.errors.join(" · "));
+                router.refresh();
+              });
+            }}
+            className="min-h-11 font-semibold text-brand-700 underline disabled:opacity-50"
+          >
+            {pending ? "Enviando…" : "Reintentar"}
+          </button>
+        </p>
+      )}
+      {error && <p className="break-words text-red-700">{error}</p>}
     </div>
   );
 }

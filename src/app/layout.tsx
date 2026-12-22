@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from "next";
+import { Source_Sans_3 } from "next/font/google";
 import "./globals.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
 
+const source = Source_Sans_3({ subsets: ["latin"], variable: "--font-source", display: "swap" });
+
 export const metadata: Metadata = {
   title: "Facturas",
-  description: "Facturas compartidas entre Aleix y su cliente.",
+  description: "Gestión de facturas.",
   applicationName: "Facturas",
   appleWebApp: {
     capable: true,
@@ -32,7 +35,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es-ES">
+    <html lang="es-ES" className={source.variable}>
       <body className="antialiased">
         {children}
         <ServiceWorker />

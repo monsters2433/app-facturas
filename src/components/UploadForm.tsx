@@ -3,6 +3,8 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Camera, CircleCheck, Paperclip } from "lucide-react";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { createClient } from "@/lib/supabase/client";
 import { requireSupabaseEnv } from "@/lib/env";
 import { notifyUpload, syncInvoice } from "@/app/actions";
@@ -109,6 +111,8 @@ export function UploadForm() {
   const readId = useRef(0);
 
   const busy = status.kind === "working";
+  // Aviso de archivo duplicado: se espera la respuesta antes de seguir subiendo.
+  const [duplicate, setDuplicate] = useState<{ message: string; answer: (ok: boolean) => void } | null>(null);
 
   /** Mejora 8: elige el archivo y, en segundo plano, intenta leer fecha e importe. */
   const chooseFile = useCallback((f: File) => {
@@ -225,14 +229,18 @@ export function UploadForm() {
           .eq("file_hash", fileHash)
           .limit(1)
           .maybeSingle();
-        if (
-          dup &&
-          !window.confirm(
-            `Este archivo ya se subió (${formatDate(dup.invoice_date)} · ${dup.concept || dup.file_name}). ¿Subirlo igualmente?`,
-          )
-        ) {
-          setStatus({ kind: "idle" });
-          return;
+        if (dup) {
+          const ok = await new Promise<boolean>((answer) =>
+            setDuplicate({
+              message: `Este archivo ya se subió (${formatDate(dup.invoice_date)} · ${dup.concept || dup.file_name}).`,
+              answer,
+            }),
+          );
+          setDuplicate(null);
+          if (!ok) {
+            setStatus({ kind: "idle" });
+            return;
+          }
         }
       }
 
@@ -303,8 +311,7 @@ export function UploadForm() {
     }
   }
 
-  const bigBtn =
-    "flex min-h-16 flex-1 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed px-3 py-3 text-base font-semibold active:scale-[0.98] transition";
+  const bigBtn = "flex min-h-14 items-center justify-center gap-2 rounded-lg px-3 font-semibold";
 
   return (
     <section className="space-y-4">
@@ -326,9 +333,19 @@ export function UploadForm() {
           onCancel={() => setScanning(null)}
         />
       )}
-      <h1 className="text-2xl font-bold">Subir factura</h1>
+      {duplicate && (
+        <ConfirmDialog
+          title="Factura repetida"
+          message={duplicate.message}
+          confirmLabel="Subir igual"
+          cancelLabel="No subir"
+          onConfirm={() => duplicate.answer(true)}
+          onCancel={() => duplicate.answer(false)}
+        />
+      )}
+      <h1 className="text-xl font-semibold">Subir factura</h1>
 
-      <form ref={formRef} onSubmit={onSubmit} className="space-y-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+      <form ref={formRef} onSubmit={onSubmit} className="space-y-4 rounded-lg border border-gray-200 bg-white p-4">
         {/* Dos entradas: una abre directamente la cámara, la otra la galería / archivos. */}
         <input
           ref={cameraRef}
@@ -347,7 +364,7 @@ export function UploadForm() {
         />
 
         {file ? (
-          <div className="flex items-center gap-3 rounded-xl bg-brand-50 p-3">
+          <div className="flex items-center gap-3 rounded-lg bg-brand-50 p-3">
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">{file.name}</p>
               <p className="text-sm text-gray-600">{formatBytes(file.size)}</p>
@@ -360,28 +377,28 @@ export function UploadForm() {
                 setReading({ kind: "idle" });
                 setFile(null);
               }}
-              className="min-h-11 rounded-xl px-3 text-sm font-medium text-gray-700 active:bg-white disabled:opacity-50"
+              className="min-h-11 rounded-lg px-3 text-sm font-medium text-gray-700 active:bg-white disabled:opacity-50"
             >
               Cambiar
             </button>
           </div>
         ) : (
-          <div className="flex gap-3">
+          <div className="grid gap-2">
             <button
               type="button"
               onClick={() => cameraRef.current?.click()}
-              className={`${bigBtn} border-brand-500 bg-brand-50 text-brand-700`}
+              className={`${bigBtn} bg-brand-600 text-white active:bg-brand-700`}
             >
-              <span className="text-2xl" aria-hidden>📷</span>
+              <Camera size={22} aria-hidden />
               Escanear factura
             </button>
             <button
               type="button"
               onClick={() => pickerRef.current?.click()}
-              className={`${bigBtn} border-gray-300 bg-white text-gray-700`}
+              className={`${bigBtn} border border-gray-300 bg-white text-ink active:bg-gray-100`}
             >
-              <span className="text-2xl" aria-hidden>📄</span>
-              PDF o imagen
+              <Paperclip size={20} aria-hidden />
+              Elegir PDF o imagen
             </button>
           </div>
         )}
@@ -400,31 +417,31 @@ export function UploadForm() {
                 dateTouched.current = true;
                 setDate(e.target.value);
               }}
-              className="block h-12 w-full rounded-xl border border-gray-300 bg-white px-3 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+              className="block h-12 w-full rounded-lg border border-gray-300 bg-white px-3 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
             />
           </div>
           <div className="min-w-0 space-y-1.5">
             <label htmlFor="importe" className="block text-sm font-medium text-gray-700">
-              Importe (€) <span className="font-normal text-gray-400">opc.</span>
+              Importe (€)
             </label>
             <input
               id="importe"
               type="text"
               inputMode="decimal"
-              placeholder="0,00"
+              placeholder="Opcional"
               value={amount}
               onChange={(e) => {
                 amountTouched.current = true;
                 setAmount(e.target.value);
               }}
-              className="block h-12 w-full rounded-xl border border-gray-300 px-3 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+              className="block h-12 w-full rounded-lg border border-gray-300 px-3 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
             />
           </div>
         </div>
 
         <div className="space-y-1.5">
           <label htmlFor="concepto" className="block text-sm font-medium text-gray-700">
-            Concepto <span className="font-normal text-gray-400">opcional</span>
+            Concepto <span className="font-normal text-gray-600">(opcional)</span>
           </label>
           <input
             id="concepto"
@@ -433,7 +450,7 @@ export function UploadForm() {
             placeholder="Ej.: Gasolina, material, comida…"
             value={concept}
             onChange={(e) => setConcept(e.target.value)}
-            className="block h-12 w-full rounded-xl border border-gray-300 px-3 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+            className="block h-12 w-full rounded-lg border border-gray-300 px-3 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
           />
         </div>
 
@@ -443,13 +460,13 @@ export function UploadForm() {
           </p>
         )}
         {file && reading.kind === "found" && (
-          <p aria-live="polite" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-            He rellenado el importe leyendo la factura. Revísalo antes de subir.
+          <p aria-live="polite" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+            Importe leído de la factura. Compruébalo antes de subir.
           </p>
         )}
         {file && reading.kind === "none" && (
           <p aria-live="polite" className="text-sm text-gray-500">
-            No he podido leer el importe: si quieres, escríbelo a mano.
+            No se ha podido leer el importe. Puedes escribirlo a mano.
           </p>
         )}
 
@@ -468,24 +485,27 @@ export function UploadForm() {
           </div>
         )}
         {status.kind === "success" && (
-          <p role="status" className="rounded-xl bg-brand-50 p-3 text-sm font-medium text-brand-700">
-            ✓ {status.message}
+          <p role="status" className="rounded-lg bg-brand-50 p-3 text-sm font-medium text-brand-700">
+            <CircleCheck size={18} aria-hidden className="mr-1.5 inline align-text-bottom" />
+            {status.message}
           </p>
         )}
         {status.kind === "error" && (
-          <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+          <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
             {status.message}
           </p>
         )}
 
-        <button
-          type="submit"
-          disabled={!file || busy}
-          className="min-h-14 w-full rounded-2xl bg-brand-600 px-4 text-lg font-semibold text-white shadow-sm active:bg-brand-700 disabled:bg-gray-300"
-        >
-          {busy ? "Subiendo…" : "Subir factura"}
-        </button>
-        <p className="text-center text-xs text-gray-400">PDF o imagen, máximo 20 MB.</p>
+        {file && (
+          <button
+            type="submit"
+            disabled={!file || busy}
+            className="min-h-14 w-full rounded-lg bg-brand-600 px-4 text-lg font-semibold text-white active:bg-brand-700 disabled:bg-gray-300"
+          >
+            {busy ? "Subiendo…" : "Subir factura"}
+          </button>
+        )}
+        <p className="text-center text-xs text-gray-600">PDF o imagen, máximo 20 MB.</p>
       </form>
     </section>
   );

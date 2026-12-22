@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { setInvoiceStatus } from "@/app/actions";
 import { INVOICE_STATUSES, STATUS_LABELS, type InvoiceStatus } from "@/lib/types";
 
+// Solo "pendiente" lleva color: es lo único que pide atención.
 const STYLES: Record<InvoiceStatus, string> = {
-  pendiente: "border-amber-200 bg-amber-50 text-amber-800",
-  revisada: "border-sky-200 bg-sky-50 text-sky-800",
-  contabilizada: "border-brand-200 bg-brand-50 text-brand-700",
+  pendiente: "border-amber-300 bg-amber-50 text-amber-900",
+  revisada: "border-gray-300 bg-white text-gray-700",
+  contabilizada: "border-gray-300 bg-white text-gray-700",
 };
 
 /** Mejora 9: estado de la factura, editable por cualquier usuario con perfil. */
@@ -39,7 +40,7 @@ export function StatusSelect({ id, status }: { id: string; status: InvoiceStatus
             }
           });
         }}
-        className={`h-9 rounded-full border px-3 text-xs font-semibold disabled:opacity-60 ${STYLES[value]}`}
+        className={`h-11 w-[8.75rem] rounded-lg border px-2 font-medium disabled:opacity-60 ${STYLES[value]}`}
       >
         {INVOICE_STATUSES.map((s) => (
           <option key={s} value={s}>
