@@ -70,19 +70,22 @@ export async function GET(request: NextRequest) {
       const missing: string[] = [];
 
       try {
-        for (const inv of invoices) {
-          const { data: blob, error: dlError } = await supabase.storage
-            .from(BUCKET)
-            .download(inv.file_path);
-          if (dlError || !blob) {
-            missing.push(`${inv.invoice_date} - ${inv.file_name}`);
-            continue;
+        // Descarga de 5 en 5 (más rápido) y añade al ZIP conservando el orden.
+        for (let i = 0; i < invoices.length; i += 5) {
+          const batch = invoices.slice(i, i + 5);
+          const files = await Promise.all(batch.map((inv) => supabase.storage.from(BUCKET).download(inv.file_path)));
+          for (const [n, inv] of batch.entries()) {
+            const { data: blob, error: dlError } = files[n];
+            if (dlError || !blob) {
+              missing.push(`${inv.invoice_date} - ${inv.file_name}`);
+              continue;
+            }
+            // Prefijo con la fecha para que queden ordenadas al descomprimir.
+            const entry = new ZipPassThrough(uniqueName(`${inv.invoice_date}_${inv.file_name}`, used));
+            entry.mtime = new Date(inv.created_at);
+            zip.add(entry);
+            entry.push(new Uint8Array(await blob.arrayBuffer()), true);
           }
-          // Prefijo con la fecha para que queden ordenadas al descomprimir.
-          const entry = new ZipPassThrough(uniqueName(`${inv.invoice_date}_${inv.file_name}`, used));
-          entry.mtime = new Date(inv.created_at);
-          zip.add(entry);
-          entry.push(new Uint8Array(await blob.arrayBuffer()), true);
         }
 
         if (missing.length > 0) {

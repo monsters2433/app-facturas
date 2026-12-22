@@ -12,6 +12,8 @@ import {
   type Quad,
   type ScanMode,
 } from "@/lib/scan";
+import { Plus, RotateCw } from "lucide-react";
+import { SlidingTabs } from "./SlidingTabs";
 
 type Stage =
   | { kind: "loading" }
@@ -208,7 +210,7 @@ export function DocumentScanner({
   }
 
   const handleR = Math.max(size.w, size.h) * 0.035;
-  const btn = "min-h-12 flex-1 rounded-2xl px-4 text-base font-semibold active:scale-[0.98] disabled:opacity-50";
+  const btn = "min-h-12 flex-1 rounded-lg px-4 text-base font-semibold active:scale-[0.98] disabled:opacity-50";
 
   return (
     <div
@@ -255,8 +257,8 @@ export function DocumentScanner({
             >
               <polygon
                 points={quad.map((p) => `${p.x},${p.y}`).join(" ")}
-                fill="rgba(31,138,107,0.25)"
-                stroke="#34d399"
+                fill="rgba(255,176,32,0.22)"
+                stroke="#ffb020"
                 strokeWidth={handleR * 0.25}
               />
               {quad.map((p, i) => (
@@ -268,7 +270,7 @@ export function DocumentScanner({
                     cy={p.y}
                     r={handleR}
                     fill="rgba(255,255,255,0.9)"
-                    stroke="#1f8a6b"
+                    stroke="#23398a"
                     strokeWidth={handleR * 0.25}
                   />
                 </g>
@@ -289,16 +291,16 @@ export function DocumentScanner({
             <p className="text-center text-sm text-gray-300">
               {detected
                 ? "Comprueba que las esquinas coinciden con la factura. Puedes moverlas con el dedo."
-                : "No he encontrado bien los bordes: arrastra las 4 esquinas hasta las de la factura."}
+                : "No se ven bien los bordes: arrastra las 4 esquinas hasta las de la factura."}
             </p>
             <div className="flex gap-2">
               <button type="button" onClick={rotateSource} className={`${btn} flex-none bg-white/10 px-4 text-white`} aria-label="Girar la foto 90 grados">
-                ↻
+                <RotateCw size={20} aria-hidden className="mx-auto" />
               </button>
               <button type="button" onClick={onRetake} className={`${btn} flex-none whitespace-nowrap bg-white/10 px-3 text-sm text-white`}>
                 Repetir foto
               </button>
-              <button type="button" onClick={scan} className={`${btn} min-w-0 bg-brand-500 px-2 text-white`}>
+              <button type="button" onClick={scan} className={`${btn} min-w-0 bg-brand-600 px-2 text-white`}>
                 Escanear
               </button>
             </div>
@@ -309,23 +311,22 @@ export function DocumentScanner({
 
         {stage.kind === "preview" && (
           <>
-            <div className="flex justify-center gap-2" role="group" aria-label="Modo de color">
-              {(["bn", "color"] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={mode === m}
-                  onClick={() => {
-                    setMode(m);
-                    render(m);
-                  }}
-                  className={`rounded-full px-4 py-2 text-sm font-semibold ${
-                    mode === m ? "bg-white text-gray-900" : "bg-white/10 text-white"
-                  }`}
-                >
-                  {m === "bn" ? "Blanco y negro" : "Color"}
-                </button>
-              ))}
+            <div className="flex justify-center">
+              <SlidingTabs
+                id="color"
+                label="Modo de color"
+                variant="dark"
+                className="grid grid-cols-[3fr_2fr] rounded-full bg-white/10 p-1"
+                active={mode}
+                items={[
+                  { key: "bn", label: "Blanco y negro" },
+                  { key: "color", label: "Color" },
+                ]}
+                onSelect={(key) => {
+                  setMode(key as ScanMode);
+                  render(key as ScanMode);
+                }}
+              />
             </div>
             <div className="flex gap-2">
               <button
@@ -339,14 +340,14 @@ export function DocumentScanner({
                 Ajustar esquinas
               </button>
               <button type="button" onClick={rotateResult} className={`${btn} flex-none bg-white/10 px-4 text-white`} aria-label="Girar el resultado 90 grados">
-                ↻
+                <RotateCw size={20} aria-hidden className="mx-auto" />
               </button>
             </div>
             <div className="flex gap-2">
               <button type="button" onClick={addPage} className={`${btn} bg-white/10 px-2 text-sm text-white`}>
-                + Otra página
+                <Plus size={18} aria-hidden className="mr-1 inline align-text-bottom" />Otra página
               </button>
-              <button type="button" onClick={finish} className={`${btn} whitespace-nowrap bg-brand-500 px-2 text-white`}>
+              <button type="button" onClick={finish} className={`${btn} whitespace-nowrap bg-brand-600 px-2 text-white`}>
                 {pages.length ? `Usar ${pages.length + 1} págs.` : "Usar (PDF)"}
               </button>
             </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { formatMonthLabel, shiftMonth } from "@/lib/format";
 
@@ -18,14 +19,14 @@ export function MonthPicker({
   const next = shiftMonth(month, 1);
 
   const btn =
-    "flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-xl text-gray-700 active:bg-gray-100";
+    "flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-700 active:bg-gray-100";
 
   return (
     <div className="flex items-center gap-2">
       <Link href={`${basePath}?mes=${prev}${extraQuery}`} className={btn} aria-label="Mes anterior" scroll={false}>
-        ‹
+        <ChevronLeft size={20} aria-hidden />
       </Link>
-      <label className="relative flex h-12 min-w-0 flex-1 items-center justify-center rounded-xl border border-gray-200 bg-white px-3 font-medium">
+      <label className="relative flex h-12 min-w-0 flex-1 items-center justify-center rounded-lg border border-gray-200 bg-white px-3 font-medium">
         <span className="truncate">{formatMonthLabel(month)}</span>
         <input
           type="month"
@@ -39,7 +40,7 @@ export function MonthPicker({
         />
       </label>
       <Link href={`${basePath}?mes=${next}${extraQuery}`} className={btn} aria-label="Mes siguiente" scroll={false}>
-        ›
+        <ChevronRight size={20} aria-hidden />
       </Link>
     </div>
   );

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { updateInvoice } from "@/app/actions";
+import { Pencil } from "lucide-react";
 import { amountToInput } from "@/lib/format";
 
 /** Mejora 4: editar fecha, concepto e importe de una factura ya subida. */
@@ -36,19 +37,20 @@ export function EditInvoice({
           setError(null);
           setOpen(true);
         }}
-        className="min-h-11 rounded-xl px-3 text-sm font-medium text-gray-700 active:bg-gray-100"
+        aria-label="Editar"
+        className="flex h-11 w-10 items-center justify-center rounded-lg text-gray-600 active:bg-gray-100"
       >
-        Editar
+        <Pencil size={19} aria-hidden />
       </button>
     );
   }
 
   const input =
-    "block h-11 w-full rounded-xl border border-gray-300 bg-white px-3 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100";
+    "block h-11 w-full rounded-lg border border-gray-300 bg-white px-3 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100";
 
   return (
     <form
-      className="order-last mt-1 basis-full space-y-3 rounded-xl bg-gray-50 p-3"
+      className="order-last mt-1 basis-full space-y-3 rounded-lg bg-gray-50 p-3"
       onSubmit={(e) => {
         e.preventDefault();
         setError(null);
@@ -93,7 +95,7 @@ export function EditInvoice({
         <button
           type="submit"
           disabled={pending}
-          className="min-h-11 flex-1 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white active:bg-brand-700 disabled:bg-gray-300"
+          className="min-h-11 flex-1 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white active:bg-brand-700 disabled:bg-gray-300"
         >
           {pending ? "Guardando…" : "Guardar"}
         </button>
@@ -101,7 +103,7 @@ export function EditInvoice({
           type="button"
           disabled={pending}
           onClick={() => setOpen(false)}
-          className="min-h-11 rounded-xl border border-gray-200 bg-white px-4 text-sm font-medium text-gray-700"
+          className="min-h-11 rounded-lg border border-gray-200 bg-white px-4 text-sm font-medium text-gray-700"
         >
           Cancelar
         </button>

@@ -29,7 +29,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
       error.code === "invalid_credentials" || error.status === 400
         ? "Email o contraseña incorrectos."
         : error.code === "email_not_confirmed"
-          ? "Este usuario todavía no está confirmado. Pide al administrador que lo confirme en Supabase."
+          ? "Este usuario todavía no está confirmado. Pide al administrador que lo confirme."
           : "No se ha podido iniciar sesión. Inténtalo de nuevo en unos segundos.";
     return { error: msg, email };
   }
